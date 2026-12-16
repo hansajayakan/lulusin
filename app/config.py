@@ -49,6 +49,14 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.2"
 
+    # Ketahanan LLM (Chatbot): retry, circuit breaker, dan batas pesan per pengguna
+    LLM_MAX_RETRIES: int = 2                 # percobaan ulang tambahan untuk 429/5xx/timeout
+    LLM_RETRY_BASE_S: float = 1.0            # jeda awal backoff eksponensial
+    LLM_BREAKER_FAILS: int = 3               # gagal beruntun (non-kuota) sebelum LLM dilewati sementara
+    LLM_BREAKER_COOLDOWN_S: float = 60.0
+    LLM_QUOTA_COOLDOWN_S: float = 120.0      # jeda saat kuota/rate limit (429) terdeteksi
+    CHAT_RATE_LIMIT_PER_MIN: int = 8         # pesan Chatbot per pengguna per menit (0 = tanpa batas)
+
     # Standar Pedoman IBI Kwik Kian Gie
     PAPER_A4_WIDTH_CM: float = 21.0
     PAPER_A4_HEIGHT_CM: float = 29.7

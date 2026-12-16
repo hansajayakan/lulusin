@@ -10,6 +10,13 @@ import numpy as np
 from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import KnowledgeChunk
+from app.services.llm_guard import (
+    CircuitBreaker,
+    LLMUnavailable,
+    RETRYABLE_STATUS,
+    backoff_delay,
+    retry_after_seconds,
+)
 
 INDONESIAN_STOPWORDS = {
     "yang", "dan", "di", "ke", "dari", "pada", "untuk", "dengan", "adalah", "ini", "itu",
@@ -95,6 +102,12 @@ def format_plain_text_to_markdown(text: str) -> str:
     return cleaned
 
 
+LOCAL_MODE_NOTICE = (
+    "> ℹ️ **Mode ringkas:** layanan AI sedang sibuk atau melebihi batas pemakaian, sehingga jawaban berikut "
+    "berupa kutipan langsung dari pedoman tanpa perangkuman. Coba ajukan ulang beberapa menit lagi untuk jawaban lengkap.\n\n"
+)
+
+
 class RAGService:
     def __init__(self):
         self.chunks: List[Dict[str, Any]] = []
@@ -105,6 +118,8 @@ class RAGService:
         self._loaded = False
         self._dense_lock: Optional[asyncio.Lock] = None
         self._dense_failed_at: float = 0.0
+        self.llm_breaker = CircuitBreaker(
+            settings.LLM_BREAKER_FAILS, settings.LLM_BREAKER_COOLDOWN_S, settings.LLM_QUOTA_COOLDOWN_S)
         self.DENSE_RETRY_COOLDOWN_S = 600  # jika API embedding gagal, tunggu 10 menit sebelum mencoba lagi
 
     def load_knowledge_base(self, db: Optional[Session] = None) -> None:
@@ -436,19 +451,37 @@ class RAGService:
         provider = (settings.LLM_PROVIDER or "local").lower()
         llm_answer: Optional[str] = None
 
-        try:
-            if provider == "gemini" and settings.GEMINI_API_KEY:
-                llm_answer = await self._call_gemini(system_prompt, user_prompt, turns)
-            elif provider == "openai" and settings.OPENAI_API_KEY:
-                llm_answer = await self._call_openai(system_prompt, user_prompt, turns)
-            elif provider == "ollama":
-                llm_answer = await self._call_ollama(system_prompt, user_prompt, turns)
-        except Exception as exc:
-            print(f"[RAG] Error memanggil LLM ({provider}): {exc}")
-            llm_answer = None
+        llm_configured = (
+            (provider == "gemini" and bool(settings.GEMINI_API_KEY))
+            or (provider == "openai" and bool(settings.OPENAI_API_KEY))
+            or provider == "ollama"
+        )
+        degraded = False
+        if llm_configured and self.llm_breaker.is_open():
+            degraded = True  # kuota/gangguan terdeteksi: lewati LLM sementara agar jawaban cepat
+        elif llm_configured:
+            try:
+                if provider == "gemini":
+                    llm_answer = await self._call_gemini(system_prompt, user_prompt, turns)
+                elif provider == "openai":
+                    llm_answer = await self._call_openai(system_prompt, user_prompt, turns)
+                else:
+                    llm_answer = await self._call_ollama(system_prompt, user_prompt, turns)
+                if llm_answer:
+                    self.llm_breaker.record_success()
+            except LLMUnavailable as exc:
+                _, status, retry_after = (list(exc.args) + [None, None])[:3]
+                self.llm_breaker.record_failure(quota=(status == 429), retry_after_s=retry_after)
+                print(f"[RAG] LLM tidak tersedia ({provider}): {exc.args[0]}")
+            except Exception as exc:
+                self.llm_breaker.record_failure()
+                print(f"[RAG] Error memanggil LLM ({provider}): {exc}")
 
         if not llm_answer:
+            degraded = degraded or llm_configured
             llm_answer = self._build_local_rag_response(retrieval_query, retrieved)
+            if degraded:
+                llm_answer = LOCAL_MODE_NOTICE + llm_answer
             provider = "local-rag"
 
         elapsed_ms = int((time.perf_counter() - start_time) * 1000)
@@ -473,14 +506,35 @@ class RAGService:
             ] + [{"role": "user", "parts": [{"text": user_prompt}]}],
             "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1200},
         }
+        last_exc: Optional[Exception] = None
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
-            data = resp.json()
-            parts = data["candidates"][0]["content"].get("parts", [])
-            # Model Gemini 3.x dapat mengembalikan beberapa part (mis. thought signature); gabungkan teksnya
-            text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
-            return text.strip()
+            for attempt in range(settings.LLM_MAX_RETRIES + 1):
+                retry_after: Optional[float] = None
+                try:
+                    resp = await client.post(url, json=payload, headers=headers)
+                    if resp.status_code in RETRYABLE_STATUS:
+                        retry_after = retry_after_seconds(resp)
+                        last_exc = httpx.HTTPStatusError(
+                            f"HTTP {resp.status_code}", request=resp.request, response=resp)
+                        if resp.status_code == 429 and (retry_after is None or retry_after > 8):
+                            break  # kuota habis: menunggu di dalam request tidak akan membantu
+                    else:
+                        resp.raise_for_status()
+                        data = resp.json()
+                        parts = data["candidates"][0]["content"].get("parts", [])
+                        # Model Gemini 3.x dapat mengembalikan beberapa part (mis. thought signature); gabungkan teksnya
+                        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+                        return text.strip()
+                except (httpx.TimeoutException, httpx.TransportError) as exc:
+                    last_exc = exc
+                if attempt < settings.LLM_MAX_RETRIES:
+                    await asyncio.sleep(backoff_delay(attempt, settings.LLM_RETRY_BASE_S, retry_after))
+        status = getattr(getattr(last_exc, "response", None), "status_code", None)
+        resp_obj = getattr(last_exc, "response", None)
+        raise LLMUnavailable(
+            f"Gemini tidak tersedia ({status or type(last_exc).__name__})",
+            status, retry_after_seconds(resp_obj) if resp_obj is not None else None,
+        )
 
     async def _call_openai(self, system_prompt: str, user_prompt: str, turns: Optional[List[Tuple[str, str]]] = None) -> str:
         url = f"{settings.OPENAI_BASE_URL.rstrip('/')}/chat/completions"
