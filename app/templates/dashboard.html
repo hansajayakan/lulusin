@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <!-- Hero Welcome -->
+    <div class="bg-gradient-to-r from-ibikkg-900 to-ibikkg-700 rounded-2xl p-6 sm:p-8 text-white shadow-lg mb-8">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div>
+                <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-amber-300 text-xs font-semibold mb-2">
+                    {{ user.program_studi }} • NIM {{ user.nim }}
+                </span>
+                <h1 class="text-2xl sm:text-3xl font-bold">Selamat Datang, {{ user.full_name }}</h1>
+                <p class="mt-1.5 text-sm text-slate-200 max-w-2xl">
+                    Gunakan Lulusin, pendamping SIMTA, untuk berkonsultasi mengenai SOP Magang &amp; Skripsi secara instan serta memvalidasi kualitas format naskah <code>.docx</code> Anda sebelum dicetak.
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <a href="/chatbot"
+                   class="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-ibikkg-900 font-semibold text-sm shadow transition">
+                    Buka Chatbot RAG
+                </a>
+                <a href="/checker"
+                   class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/25 font-semibold text-sm transition">
+                    Cek Dokumen .docx
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistik Ringkas -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Pertanyaan SOP</div>
+            <div class="mt-2 text-3xl font-bold text-ibikkg-900">{{ total_chats }}</div>
+            <div class="mt-1 text-xs text-slate-500">Total konsultasi Anda</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Dokumen Dipindai</div>
+            <div class="mt-2 text-3xl font-bold text-ibikkg-900">{{ total_checks }}</div>
+            <div class="mt-1 text-xs text-slate-500">Laporan Magang &amp; Skripsi</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Rata-rata Kepatuhan</div>
+            <div class="mt-2 text-3xl font-bold text-emerald-600">{{ avg_score }}%</div>
+            <div class="mt-1 text-xs text-slate-500">Dari 5 pemeriksaan terakhir</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <div class="text-xs font-semibold text-slate-500 uppercase">Basis Pengetahuan RAG</div>
+            <div class="mt-2 text-3xl font-bold text-amber-600">{{ knowledge_count }}</div>
+            <div class="mt-1 text-xs text-slate-500">Potongan Pedoman IBI KKG</div>
+        </div>
+    </div>
+
+    <!-- Kartu 2 Modul Utama & Riwayat -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Riwayat Pemeriksaan Dokumen -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-bold text-slate-800">Riwayat Pemeriksaan Dokumen Terbaru</h2>
+                <a href="/checker" class="text-xs font-semibold text-ibikkg-700 hover:underline">Periksa Baru &rarr;</a>
+            </div>
+            {% if recent_checks %}
+            <div class="divide-y divide-slate-100">
+                {% for c in recent_checks %}
+                <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-slate-800 truncate">{{ c.filename }}</div>
+                        <div class="text-xs text-slate-500">
+                            Standar: <span class="uppercase font-medium">{{ c.doc_type }}</span> •
+                            {{ c.total_issues }} temuan revisi
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 {{ 'bg-emerald-100 text-emerald-700' if c.compliance_score >= 85 else ('bg-amber-100 text-amber-700' if c.compliance_score >= 65 else 'bg-red-100 text-red-700') }}">
+                        {{ c.compliance_score }}%
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-sm text-slate-500 py-6 text-center">Belum ada dokumen yang diperiksa. Unggah draf <code>.docx</code> Anda di menu Document Quality Checker.</p>
+            {% endif %}
+        </div>
+
+        <!-- Riwayat Sesi Chatbot -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="font-bold text-slate-800">Riwayat Konsultasi Chatbot RAG</h2>
+                <a href="/chatbot" class="text-xs font-semibold text-ibikkg-700 hover:underline">Mulai Chat &rarr;</a>
+            </div>
+            {% if recent_sessions %}
+            <div class="divide-y divide-slate-100">
+                {% for s in recent_sessions %}
+                <a href="/chatbot?session_id={{ s.id }}" class="py-3 flex items-center justify-between gap-3 hover:bg-slate-50 px-2 rounded-lg transition">
+                    <div class="min-w-0">
+                        <div class="text-sm font-semibold text-slate-800 truncate">{{ s.title }}</div>
+                        <div class="text-xs text-slate-500">Ruang lingkup: {{ s.topic_scope | upper }}</div>
+                    </div>
+                    <span class="text-xs text-ibikkg-700 font-medium shrink-0">Buka &rarr;</span>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-sm text-slate-500 py-6 text-center">Belum ada riwayat konsultasi. Mulai tanya seputar syarat magang, form M-1 s.d. M-6, atau prosedur sidang skripsi!</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

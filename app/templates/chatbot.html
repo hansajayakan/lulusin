@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+{% block title %}Chatbot RAG SOP — {{ app_name }}{% endblock %}
+
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 h-[calc(100vh-145px)] min-h-[560px]">
+        <!-- Sidebar Riwayat Sesi -->
+        <aside
+            class="lg:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h2 class="font-bold text-sm text-slate-800">Riwayat Konsultasi</h2>
+                <form action="/api/chat/new" method="post">
+                    <button type="submit"
+                        class="px-2.5 py-1 rounded-lg bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-xs font-semibold transition">
+                        + Baru
+                    </button>
+                </form>
+            </div>
+            <div id="chat-session-list" class="flex-1 overflow-y-auto p-2 space-y-1 chat-scroll">
+                {% include "partials/chat_sessions.html" %}
+            </div>
+            <div class="p-3 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500">
+                Mode RAG: <span class="font-semibold text-slate-700 uppercase">{{ llm_provider }}</span>
+            </div>
+        </aside>
+
+        <!-- Area Chat Utama (HTMX) -->
+        <section
+            class="lg:col-span-9 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden">
+            <div
+                class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
+                <div>
+                    <h1 class="font-bold text-slate-800 text-sm sm:text-base">Chatbot RAG Pedoman Magang &amp; Skripsi
+                    </h1>
+                    <p class="text-xs text-slate-500">Basis Pengetahuan: Pedoman Magang SI-TI 2023/2024 &amp; Pedoman
+                        Skripsi TI 2023/2024</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <label for="topic-scope" class="text-slate-500 font-medium">Filter Pedoman:</label>
+                    <select id="topic-scope" name="topic_scope" form="chat-form"
+                        class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium">
+                        <option value="all" {{ 'selected' if active_scope == 'all' }}>Semua Pedoman</option>
+                        <option value="magang" {{ 'selected' if active_scope == 'magang' }}>Khusus Magang Kerja</option>
+                        <option value="skripsi" {{ 'selected' if active_scope == 'skripsi' }}>Khusus Skripsi TI</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Daftar Pesan -->
+            <div id="chat-container" class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/40 chat-scroll">
+                {% if not messages %}
+                <div id="empty-chat-banner" class="max-w-xl mx-auto text-center py-8">
+                    <div
+                        class="w-12 h-12 mx-auto rounded-2xl bg-ibikkg-100 text-ibikkg-900 font-bold flex items-center justify-center mb-3 text-lg">
+                        AI
+                    </div>
+                    <h3 class="font-bold text-slate-800">Tanyakan SOP Magang atau Skripsi IBI KKG</h3>
+                    <p class="text-xs text-slate-500 mt-1">
+                        Jawaban diambil secara semantik menggunakan Cosine Similarity dari buku pedoman resmi kampus
+                        untuk meminimalkan halusinasi.
+                    </p>
+                    <div class="mt-5 flex flex-wrap justify-center gap-2">
+                        <button type="button"
+                            onclick="fillPrompt('Apa saja syarat pengajuan proposal skripsi Prodi Teknik Informatika?')"
+                            class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-ibikkg-700 text-xs text-slate-700 shadow-sm transition">
+                            Syarat proposal skripsi?
+                        </button>
+                        <button type="button"
+                            onclick="fillPrompt('Jelaskan perbedaan Formulir M-1, M-2, M-5, dan M-6 pada magang kerja!')"
+                            class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-ibikkg-700 text-xs text-slate-700 shadow-sm transition">
+                            Fungsi Form M-1, M-2, M-5, M-6?
+                        </button>
+                        <button type="button"
+                            onclick="fillPrompt('Berapa batas margin, jenis font, ukuran kertas, dan warna sampul skripsi TI?')"
+                            class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-ibikkg-700 text-xs text-slate-700 shadow-sm transition">
+                            Aturan margin, font &amp; warna sampul?
+                        </button>
+                        <button type="button"
+                            onclick="fillPrompt('Apa persyaratan pendaftaran ujian sidang skripsi termasuk plagiasi dan seminar?')"
+                            class="px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-ibikkg-700 text-xs text-slate-700 shadow-sm transition">
+                            Syarat pendaftaran sidang skripsi?
+                        </button>
+                    </div>
+                </div>
+                {% else %}
+                {% with pair_messages = messages, session_id = None, sessions = None %}
+                {% include "partials/chat_messages.html" %}
+                {% endwith %}
+                {% endif %}
+            </div>
+
+            <!-- Form Input Chat HTMX -->
+            <form id="chat-form" hx-post="/api/chat/send" hx-target="#chat-container" hx-swap="beforeend"
+                hx-indicator="#chat-loading"
+                hx-disabled-elt="find button[type='submit']"
+                hx-on::before-request="const b=document.getElementById('empty-chat-banner'); if(b) b.remove();"
+                hx-on::after-request="if (event.detail.successful) { document.getElementById('chat-input').value=''; } else { showChatError(); } const c=document.getElementById('chat-container'); c.scrollTop=c.scrollHeight; document.getElementById('chat-input').focus();"
+                class="p-4 border-t border-slate-200 bg-white">
+                <input type="hidden" id="active-session-id" name="session_id"
+                    value="{{ active_session.id if active_session else '' }}" />
+                <div class="flex items-center gap-2.5">
+                    <input id="chat-input" type="text" name="message" required minlength="2" maxlength="{{ max_message_chars }}" autocomplete="off"
+                        placeholder="Tulis pertanyaan Anda tentang SOP Magang atau Skripsi IBI KKG..."
+                        class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
+                    <button type="submit"
+                        class="px-5 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold shadow transition flex items-center gap-2">
+                        <span>Kirim</span>
+                        <span id="chat-loading"
+                            class="htmx-indicator w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
+                    </button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function renderAllMarkdown() {
+        document.querySelectorAll('.md-raw').forEach(rawEl => {
+            if (rawEl.dataset.rendered === 'true') return;
+            const targetEl = rawEl.nextElementSibling;
+            if (targetEl && targetEl.classList.contains('md-rendered')) {
+                const rawText = rawEl.textContent || '';
+                const html = marked.parse(rawText, { breaks: true, gfm: true });
+                targetEl.innerHTML = DOMPurify.sanitize(html);
+                rawEl.dataset.rendered = 'true';
+            }
+        });
+    }
+
+    function showChatError() {
+        const c = document.getElementById('chat-container');
+        const div = document.createElement('div');
+        div.className = 'p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs';
+        div.textContent = 'Gagal mengirim pertanyaan (koneksi terputus atau server sibuk). Pertanyaan Anda masih ada di kolom input, silakan coba kirim ulang.';
+        c.appendChild(div);
+    }
+
+    function fillPrompt(text) {
+        const inp = document.getElementById('chat-input');
+        inp.value = text;
+        inp.focus();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        renderAllMarkdown();
+        const c = document.getElementById('chat-container');
+        if (c) c.scrollTop = c.scrollHeight;
+    });
+
+    // Jalankan render Markdown otomatis setiap kali HTMX menyisipkan jawaban baru
+    document.body.addEventListener('htmx:afterSwap', () => {
+        renderAllMarkdown();
+        const c = document.getElementById('chat-container');
+        if (c) c.scrollTop = c.scrollHeight;
+    });
+</script>
+{% endblock %}

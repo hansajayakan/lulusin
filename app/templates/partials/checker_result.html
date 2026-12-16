@@ -1,0 +1,171 @@
+<div class="space-y-6">
+    <!-- Header Ringkasan Skor -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-100">
+            <div>
+                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-ibikkg-100 text-ibikkg-900 mb-1">
+                    Standar Pedoman {{ 'Magang Kerja' if report.doc_type == 'magang' else 'Skripsi Prodi TI' }} IBI KKG
+                </span>
+                <h2 class="text-lg font-bold text-slate-900">{{ report.filename }}</h2>
+                <p class="text-xs text-slate-500 mt-0.5">
+                    {{ report.total_paragraphs }} paragraf • {{ report.total_words }} kata • Font Default Dokumen: {{ report.default_font }}
+                </p>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="text-right">
+                    <div class="text-xs text-slate-500 font-medium">Skor Kepatuhan</div>
+                    <div class="text-3xl font-extrabold {{ 'text-emerald-600' if report.compliance_score >= 85 else ('text-amber-600' if report.compliance_score >= 65 else 'text-red-600') }}">
+                        {{ report.compliance_score }}%
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1.5 no-print">
+                    <a href="/api/checker/export/{{ check_id }}"
+                       class="px-3 py-1.5 rounded-lg bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-xs font-semibold text-center transition">
+                        Unduh CSV
+                    </a>
+                    <button type="button" onclick="window.print()"
+                            class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                        Cetak Laporan
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Kartu Breakdown Kategori -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-semibold text-slate-500">Tata Letak (A4 &amp; Margin)</div>
+                <div class="mt-1 text-2xl font-bold {{ 'text-emerald-600' if report.layout_issues == 0 else 'text-red-600' }}">
+                    {{ report.layout_issues }} <span class="text-xs font-normal text-slate-500">temuan</span>
+                </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-semibold text-slate-500">Font &amp; Spasi Baris</div>
+                <div class="mt-1 text-2xl font-bold {{ 'text-emerald-600' if report.font_spacing_issues == 0 else 'text-amber-600' }}">
+                    {{ report.font_spacing_issues }} <span class="text-xs font-normal text-slate-500">temuan</span>
+                </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-semibold text-slate-500">Typo / Non-Baku KBBI</div>
+                <div class="mt-1 text-2xl font-bold {{ 'text-emerald-600' if report.typo_issues == 0 else 'text-amber-600' }}">
+                    {{ report.typo_issues }} <span class="text-xs font-normal text-slate-500">temuan</span>
+                </div>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-semibold text-slate-500">Istilah Asing Non-Italic</div>
+                <div class="mt-1 text-2xl font-bold {{ 'text-emerald-600' if report.italic_issues == 0 else 'text-amber-600' }}">
+                    {{ report.italic_issues }} <span class="text-xs font-normal text-slate-500">temuan</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ringkasan Dimensi Fisik Section (Hasil Konversi XML Twips -> cm) -->
+        {% if report.sections %}
+        <div class="mt-5">
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">
+                Inspeksi Dimensi Fisik Halaman (Konversi XML Twips/EMU &rarr; cm, Toleransi &plusmn;0,05 cm)
+            </h3>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
+                    <thead class="bg-slate-100 text-slate-700">
+                        <tr>
+                            <th class="px-3 py-2 text-left">Section</th>
+                            <th class="px-3 py-2 text-left">Ukuran Kertas (Std: 21 &times; 29,7 cm)</th>
+                            <th class="px-3 py-2 text-left">Kiri (Std: 3,0 cm)</th>
+                            <th class="px-3 py-2 text-left">Kanan (Std: 2,5 cm)</th>
+                            <th class="px-3 py-2 text-left">Atas (Std: 2,5 cm)</th>
+                            <th class="px-3 py-2 text-left">Bawah (Std: 2,5 cm)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for sec in report.sections %}
+                        <tr>
+                            <td class="px-3 py-2 font-semibold">Section {{ sec.section }}</td>
+                            <td class="px-3 py-2">
+                                <span class="{{ 'text-emerald-700 font-semibold' if sec.paper_ok else 'text-red-600 font-bold' }}">
+                                    {{ sec.paper }} {{ '✓' if sec.paper_ok else '✗' }}
+                                </span>
+                            </td>
+                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.left_ok else 'text-red-600 font-bold' }}">{{ sec.left_cm }} cm {{ '✓' if sec.left_ok else '✗' }}</td>
+                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.right_ok else 'text-red-600 font-bold' }}">{{ sec.right_cm }} cm {{ '✓' if sec.right_ok else '✗' }}</td>
+                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.top_ok else 'text-red-600 font-bold' }}">{{ sec.top_cm }} cm {{ '✓' if sec.top_ok else '✗' }}</td>
+                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.bottom_ok else 'text-red-600 font-bold' }}">{{ sec.bottom_cm }} cm {{ '✓' if sec.bottom_ok else '✗' }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Tabel Catatan Revisi Otomatis -->
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+                <h3 class="font-bold text-slate-900 text-base">Tabel Catatan Revisi Otomatis ({{ report.total_issues }} Temuan)</h3>
+                <p class="text-xs text-slate-500">Perbaiki seluruh temuan berikut sebelum mencetak dokumen untuk bimbingan atau pengumpulan.</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs no-print">
+                <button type="button" onclick="filterIssues('ALL')" class="issue-filter-btn px-3 py-1 rounded-full bg-ibikkg-900 text-white font-semibold">Semua</button>
+                <button type="button" onclick="filterIssues('Tata Letak')" class="issue-filter-btn px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">Tata Letak</button>
+                <button type="button" onclick="filterIssues('Font & Spasi')" class="issue-filter-btn px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">Font &amp; Spasi</button>
+                <button type="button" onclick="filterIssues('Typo KBBI')" class="issue-filter-btn px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">Typo KBBI</button>
+                <button type="button" onclick="filterIssues('Istilah Asing')" class="issue-filter-btn px-3 py-1 rounded-full bg-slate-100 text-slate-700 font-medium">Istilah Asing</button>
+            </div>
+        </div>
+
+        {% if report.issues %}
+        <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+                    <tr>
+                        <th class="px-4 py-3 w-10">No</th>
+                        <th class="px-4 py-3 w-32">Kategori</th>
+                        <th class="px-4 py-3 w-32">Lokasi</th>
+                        <th class="px-4 py-3">Temuan Dokumen</th>
+                        <th class="px-4 py-3">Standar Pedoman</th>
+                        <th class="px-4 py-3">Saran Perbaikan</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    {% for item in report.issues %}
+                    <tr class="issue-row hover:bg-slate-50/70" data-category="{{ item.category }}">
+                        <td class="px-4 py-3 font-medium text-slate-500">{{ loop.index }}</td>
+                        <td class="px-4 py-3">
+                            <span class="inline-block px-2 py-0.5 rounded-md font-semibold text-[11px]
+                                {{ 'bg-red-100 text-red-700' if item.category == 'Tata Letak' else (
+                                   'bg-amber-100 text-amber-800' if item.category == 'Font & Spasi' else (
+                                   'bg-purple-100 text-purple-700' if item.category == 'Typo KBBI' else 'bg-blue-100 text-blue-700')) }}">
+                                {{ item.category }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 font-semibold text-slate-700">{{ item.location }}</td>
+                        <td class="px-4 py-3">
+                            <div class="font-semibold text-red-700">{{ item.found_value }}</div>
+                            {% if item.context_snippet %}
+                            <div class="mt-1 text-[11px] text-slate-400 italic line-clamp-2">"{{ item.context_snippet }}"</div>
+                            {% endif %}
+                        </td>
+                        <td class="px-4 py-3 text-emerald-700 font-medium">{{ item.expected_standard }}</td>
+                        <td class="px-4 py-3 text-slate-700">{{ item.suggestion }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-10 text-center">
+            <div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 text-emerald-700 font-bold text-xl flex items-center justify-center mb-2">✓</div>
+            <h4 class="font-bold text-emerald-800">Dokumen Anda Memenuhi Standar Pedoman IBI KKG!</h4>
+            <p class="text-xs text-slate-500 mt-1">Tidak ditemukan pelanggaran tata letak, font, spasi, typo KBBI, maupun istilah asing non-italic.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if history is defined and history %}
+<div id="checker-history" hx-swap-oob="true">
+    {% include "partials/checker_history.html" %}
+</div>
+{% endif %}

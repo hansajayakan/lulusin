@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}{{ app_name }}{% endblock %}</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23fbbf24'/%3E%3Ctext x='16' y='22' font-family='Arial' font-size='17' font-weight='700' text-anchor='middle' fill='%230b1f3a'%3ELu%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/static/css/tailwind.css" />
+    <link rel="stylesheet" href="/static/css/custom.css" />
+    <script src="/static/vendor/htmx-2.0.3.min.js"></script>
+    <script src="/static/vendor/marked-12.0.2.min.js"></script>
+    <script src="/static/vendor/purify-3.1.6.min.js"></script>
+</head>
+
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col antialiased">
+    {% if user %}
+    <nav class="bg-ibikkg-900 text-white shadow-md sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-3">
+                    <div
+                        class="w-9 h-9 rounded-lg bg-amber-400 text-ibikkg-900 font-bold flex items-center justify-center text-sm shadow">
+                        Lu
+                    </div>
+                    <div>
+                        <a href="/dashboard" class="font-bold tracking-tight text-base leading-tight block">
+                            Lulusin
+                        </a>
+                        <span class="text-[11px] text-slate-300 block">IBI Kwik Kian Gie • Magang &amp; Tugas
+                            Akhir</span>
+                    </div>
+                </div>
+
+                <div class="hidden md:flex items-center gap-1">
+                    <a href="/dashboard"
+                        class="px-3.5 py-2 rounded-lg text-sm font-medium transition {{ 'bg-ibikkg-700 text-white' if active_nav == 'dashboard' else 'text-slate-200 hover:bg-ibikkg-800' }}">
+                        Dashboard
+                    </a>
+                    <a href="/chatbot"
+                        class="px-3.5 py-2 rounded-lg text-sm font-medium transition {{ 'bg-ibikkg-700 text-white' if active_nav == 'chatbot' else 'text-slate-200 hover:bg-ibikkg-800' }}">
+                        Chatbot RAG SOP
+                    </a>
+                    <a href="/checker"
+                        class="px-3.5 py-2 rounded-lg text-sm font-medium transition {{ 'bg-ibikkg-700 text-white' if active_nav == 'checker' else 'text-slate-200 hover:bg-ibikkg-800' }}">
+                        Document Quality Checker
+                    </a>
+                    {% if user.role == 'admin' %}
+                    <a href="/admin"
+                        class="px-3.5 py-2 rounded-lg text-sm font-medium transition {{ 'bg-amber-400 text-ibikkg-900' if active_nav == 'admin' else 'text-amber-300 hover:bg-ibikkg-800' }}">
+                        Admin
+                    </a>
+                    {% endif %}
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <div class="text-right hidden sm:block">
+                        <div class="text-xs font-semibold text-white">{{ user.full_name }}</div>
+                        <div class="text-[11px] text-amber-300">{{ user.email }}</div>
+                    </div>
+                    <form action="/logout" method="post">
+                        <button type="submit"
+                            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-red-600 text-xs font-medium text-slate-200 hover:text-white transition">
+                            Keluar
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        <!-- Mobile nav -->
+        <div class="md:hidden border-t border-ibikkg-800 px-3 py-2 flex gap-2 overflow-x-auto text-xs">
+            <a href="/dashboard"
+                class="px-3 py-1.5 rounded-md {{ 'bg-ibikkg-700 text-white' if active_nav == 'dashboard' else 'text-slate-300' }}">Dashboard</a>
+            <a href="/chatbot"
+                class="px-3 py-1.5 rounded-md {{ 'bg-ibikkg-700 text-white' if active_nav == 'chatbot' else 'text-slate-300' }}">Chatbot
+                RAG</a>
+            <a href="/checker"
+                class="px-3 py-1.5 rounded-md {{ 'bg-ibikkg-700 text-white' if active_nav == 'checker' else 'text-slate-300' }}">Doc
+                Checker</a>
+            {% if user.role == 'admin' %}
+            <a href="/admin"
+                class="px-3 py-1.5 rounded-md {{ 'bg-amber-400 text-ibikkg-900' if active_nav == 'admin' else 'text-amber-300' }}">Admin</a>
+            {% endif %}
+        </div>
+    </nav>
+    {% endif %}
+
+    <main class="flex-1">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500 no-print">
+        &copy; 2026 Lulusin — Sistem Cerdas Pendukung Administrasi Magang &amp; Tugas Akhir, Program Studi Teknik
+        Informatika, IBI Kwik Kian Gie.
+    </footer>
+
+    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm p-3.5 rounded-xl bg-red-600 text-white text-sm shadow-lg no-print"></div>
+    <script>
+        // Galat HTTP (403/404/5xx) pada request HTMX tidak di-swap oleh HTMX; tampilkan sebagai notifikasi
+        document.body.addEventListener('htmx:responseError', (e) => {
+            const t = document.getElementById('toast');
+            let msg = 'Terjadi kesalahan (' + e.detail.xhr.status + ').';
+            try { const d = JSON.parse(e.detail.xhr.responseText); if (d.detail) msg = d.detail; } catch (_) {}
+            t.textContent = msg; t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 6000);
+        });
+        document.body.addEventListener('htmx:sendError', () => {
+            const t = document.getElementById('toast');
+            t.textContent = 'Tidak dapat terhubung ke server. Periksa koneksi Anda.'; t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 6000);
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+
+</html>

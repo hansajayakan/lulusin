@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} — {{ app_name }}{% endblock %}
+{% block content %}
+<div class="max-w-lg mx-auto px-4 py-20 text-center">
+    <div class="text-5xl font-extrabold text-ibikkg-900">{{ status_code }}</div>
+    <p class="mt-3 text-slate-700">{{ detail }}</p>
+    <a href="/dashboard" class="inline-block mt-6 px-5 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">Kembali ke Dashboard</a>
+</div>
+{% endblock %}

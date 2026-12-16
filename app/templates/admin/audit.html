@@ -1,0 +1,25 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-5 border-b border-slate-100">
+        <h2 class="font-bold text-slate-900">Jejak Audit Admin (200 terakhir)</h2>
+        <p class="text-xs text-slate-500 mt-1">Setiap tindakan penting Admin (pedoman, akun, sesi) dicatat untuk akuntabilitas.</p>
+    </div>
+    <div class="overflow-x-auto">
+    <table class="w-full text-xs text-left">
+        <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+            <tr><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Admin</th><th class="px-4 py-3">Tindakan</th><th class="px-4 py-3">Target</th><th class="px-4 py-3">Detail</th><th class="px-4 py-3">IP</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+        {% for l in logs %}
+        <tr><td class="px-4 py-2.5 whitespace-nowrap">{{ l.created_at|wib }}</td><td class="px-4 py-2.5">{{ l.admin_email }}</td>
+            <td class="px-4 py-2.5 font-semibold">{{ l.action }}</td><td class="px-4 py-2.5">{{ l.target }}</td>
+            <td class="px-4 py-2.5 text-slate-500 max-w-md break-words">{{ l.detail or '' }}</td><td class="px-4 py-2.5 text-slate-400">{{ l.ip_address or '' }}</td></tr>
+        {% else %}
+        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada catatan.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

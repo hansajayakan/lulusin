@@ -1,0 +1,121 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<form method="get" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 mb-4 flex flex-wrap items-end gap-3 text-xs">
+    <div class="flex-1 min-w-[220px]">
+        <label class="block font-semibold text-slate-700 mb-1">Cari nama / email / NIM</label>
+        <input type="text" name="q" value="{{ q }}" placeholder="mis. 5123 untuk satu angkatan"
+               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+    </div>
+    <div>
+        <label class="block font-semibold text-slate-700 mb-1">Peran</label>
+        <select name="role" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="">Semua</option>
+            {% for r in roles %}<option value="{{ r }}" {{ 'selected' if f_role == r }}>{{ role_labels[r] }}</option>{% endfor %}
+        </select>
+    </div>
+    <div>
+        <label class="block font-semibold text-slate-700 mb-1">Status</label>
+        <select name="status" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+            <option value="">Semua</option>
+            <option value="aktif" {{ 'selected' if f_status == 'aktif' }}>Aktif</option>
+            <option value="nonaktif" {{ 'selected' if f_status == 'nonaktif' }}>Nonaktif</option>
+        </select>
+    </div>
+    <button class="px-4 py-2 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">Terapkan</button>
+</form>
+
+<form action="/admin/users/bulk-delete" method="post" id="bulk-form"
+      onsubmit="const n=document.querySelectorAll('.row-check:checked').length; if(!n){alert('Pilih akun terlebih dahulu.');return false;} return confirm('Hapus PERMANEN '+n+' akun terpilih beserta seluruh riwayat chat dan pemeriksaan dokumennya?')">
+    <input type="hidden" name="next" value="{{ current_url }}" />
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <h2 class="font-bold text-slate-900 text-sm">{{ total }} akun</h2>
+            <button class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold">Hapus akun mahasiswa terpilih</button>
+        </div>
+        <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+                <tr>
+                    <th class="px-3 py-3 w-8"><input type="checkbox" id="check-all" aria-label="Pilih semua" /></th>
+                    <th class="px-3 py-3">Akun</th><th class="px-3 py-3">Peran</th><th class="px-3 py-3">Status</th>
+                    <th class="px-3 py-3">Sesi</th><th class="px-3 py-3">Login terakhir</th><th class="px-3 py-3">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+            {% for u in users %}
+            <tr class="{{ 'bg-slate-50/60 text-slate-500' if not u.is_active }}">
+                <td class="px-3 py-3">
+                    {% if u.role == 'mahasiswa' and u.id != user.id %}<input type="checkbox" name="ids" value="{{ u.id }}" class="row-check" />{% endif %}
+                </td>
+                <td class="px-3 py-3">
+                    <div class="font-semibold text-slate-800">{{ u.full_name }}</div>
+                    <div class="text-[11px] text-slate-500">{{ u.email }}</div>
+                    <div class="text-[11px] text-slate-400">{{ u.nim }} • {{ u.program_studi }}</div>
+                </td>
+                <td class="px-3 py-3">
+                    {% if u.id == user.id %}
+                        <span class="font-semibold">{{ role_labels.get(u.role, u.role) }}</span> <span class="text-slate-400">(Anda)</span>
+                    {% else %}
+                        <select name="role" form="role-{{ u.id }}" onchange="this.form.submit()" class="px-2 py-1 rounded-lg border border-slate-300 bg-white">
+                            {% for r in roles %}<option value="{{ r }}" {{ 'selected' if u.role == r }}>{{ role_labels[r] }}</option>{% endfor %}
+                        </select>
+                    {% endif %}
+                </td>
+                <td class="px-3 py-3">
+                    {% if u.is_active %}<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">Aktif</span>
+                    {% else %}<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold">Nonaktif</span>{% endif %}
+                </td>
+                <td class="px-3 py-3">{{ session_counts.get(u.id, 0) }} aktif</td>
+                <td class="px-3 py-3 text-slate-500">{{ u.last_login_at|wib }}</td>
+                <td class="px-3 py-3">
+                    {% if u.id != user.id %}
+                    <div class="flex flex-wrap gap-1.5">
+                        {% if u.is_active %}
+                        <button type="submit" form="act-{{ u.id }}-deactivate" class="px-2 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold"
+                                onclick="return confirm('Nonaktifkan akun ini? Seluruh sesi login-nya langsung dicabut.')">Nonaktifkan</button>
+                        {% else %}
+                        <button type="submit" form="act-{{ u.id }}-activate" class="px-2 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold">Aktifkan</button>
+                        {% endif %}
+                        <button type="submit" form="act-{{ u.id }}-revoke-sessions" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
+                                onclick="return confirm('Cabut semua sesi login akun ini?')">Cabut sesi</button>
+                        {% if u.role != 'admin' %}
+                        <button type="submit" form="act-{{ u.id }}-delete" class="px-2 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-semibold"
+                                onclick="return confirm('Hapus PERMANEN akun {{ u.email }} beserta seluruh datanya?')">Hapus</button>
+                        {% endif %}
+                    </div>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Tidak ada akun yang cocok.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</form>
+
+{# Form per-aksi diletakkan di luar form massal (HTML tidak mengizinkan form bersarang) #}
+{% for u in users %}{% if u.id != user.id %}
+<form id="role-{{ u.id }}" action="/admin/users/{{ u.id }}/role" method="post"><input type="hidden" name="next" value="{{ current_url }}" /></form>
+{% for act in ['deactivate', 'activate', 'revoke-sessions', 'delete'] %}
+<form id="act-{{ u.id }}-{{ act }}" action="/admin/users/{{ u.id }}/{{ act }}" method="post"><input type="hidden" name="next" value="{{ current_url }}" /></form>
+{% endfor %}
+{% endif %}{% endfor %}
+
+{% if pages > 1 %}
+<div class="mt-4 flex items-center justify-center gap-2 text-xs">
+    {% if page > 1 %}<a class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50" href="?q={{ q|urlencode }}&role={{ f_role }}&status={{ f_status }}&page={{ page - 1 }}">&larr; Sebelumnya</a>{% endif %}
+    <span class="text-slate-500">Halaman {{ page }} dari {{ pages }}</span>
+    {% if page < pages %}<a class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50" href="?q={{ q|urlencode }}&role={{ f_role }}&status={{ f_status }}&page={{ page + 1 }}">Berikutnya &rarr;</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('check-all')?.addEventListener('change', (e) => {
+    document.querySelectorAll('.row-check').forEach(c => c.checked = e.target.checked);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,34 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-5 border-b border-slate-100">
+        <h2 class="font-bold text-slate-900">Sesi Login Aktif ({{ rows|length }})</h2>
+        <p class="text-xs text-slate-500 mt-1">Sesi berlaku maksimal 12 jam. Mencabut sesi memaksa pengguna login ulang pada permintaan berikutnya.</p>
+    </div>
+    <div class="overflow-x-auto">
+    <table class="w-full text-xs text-left">
+        <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+            <tr><th class="px-4 py-3">Akun</th><th class="px-4 py-3">Mulai</th><th class="px-4 py-3">Aktivitas terakhir</th><th class="px-4 py-3">Berakhir</th><th class="px-4 py-3">IP / Perangkat</th><th class="px-4 py-3">Aksi</th></tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+        {% for s, u in rows %}
+        <tr>
+            <td class="px-4 py-3"><div class="font-semibold text-slate-800">{{ u.full_name }}</div><div class="text-[11px] text-slate-500">{{ u.email }} • {{ role_labels.get(u.role, u.role) }}</div></td>
+            <td class="px-4 py-3">{{ s.created_at|wib }}</td>
+            <td class="px-4 py-3">{{ s.last_seen_at|wib }}</td>
+            <td class="px-4 py-3">{{ s.expires_at|wib }}</td>
+            <td class="px-4 py-3"><div>{{ s.ip_address or '-' }}</div><div class="text-[11px] text-slate-400 max-w-[260px] truncate" title="{{ s.user_agent or '' }}">{{ s.user_agent or '' }}</div></td>
+            <td class="px-4 py-3">
+                <form action="/admin/sessions/{{ s.id }}/revoke" method="post" onsubmit="return confirm('Cabut sesi login ini?')">
+                    <button class="px-2.5 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-semibold">Cabut{{ ' (sesi Anda)' if s.id == my_session_id }}</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Tidak ada sesi aktif.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endblock %}

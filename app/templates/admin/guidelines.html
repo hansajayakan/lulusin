@@ -1,0 +1,91 @@
+{% extends "admin/_layout.html" %}
+{% block admin_content %}
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    <aside class="lg:col-span-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+            <h2 class="font-bold text-slate-900">Unggah Pedoman Baru</h2>
+            <p class="text-xs text-slate-500 mt-1">PDF dipecah menjadi potongan teks dan langsung dipakai Chatbot RAG. Gunakan PDF yang memiliki lapisan teks (bukan hasil scan). Maksimal {{ max_mb }} MB.</p>
+            <form action="/admin/guidelines/upload" method="post" enctype="multipart/form-data" class="mt-4 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+                    <select name="category" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                        <option value="skripsi">Skripsi</option>
+                        <option value="magang">Magang</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Judul pedoman</label>
+                    <input type="text" name="title" maxlength="200" placeholder="Pedoman Skripsi TI 2024/2025"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                    <p class="mt-1 text-[11px] text-slate-400">Tampil sebagai sumber pada jawaban Chatbot. Kosong = nama berkas.</p>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Versi / tahun (opsional)</label>
+                    <input type="text" name="version_label" maxlength="60" placeholder="2024/2025"
+                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Berkas PDF</label>
+                    <input type="file" name="file" accept=".pdf,application/pdf" required class="block w-full text-xs text-slate-600" />
+                </div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">Unggah &amp; Aktifkan</button>
+            </form>
+            <p class="mt-4 text-[11px] text-slate-500 leading-relaxed">
+                <strong>Catatan:</strong> pedoman yang diunggah memperbarui pengetahuan <em>Chatbot</em>. Standar format
+                pemeriksa dokumen (A4, margin, font, spasi) bersumber dari konfigurasi sistem, bukan dari PDF ini.
+                Untuk pedoman yang diganti edisi baru: unggah edisi baru, lalu <em>arsipkan</em> edisi lama agar tidak
+                saling bertentangan di jawaban Chatbot.
+            </p>
+        </div>
+    </aside>
+
+    <section class="lg:col-span-8">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-100"><h2 class="font-bold text-slate-900">Daftar Pedoman ({{ docs|length }})</h2></div>
+            <div class="overflow-x-auto">
+            <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
+                    <tr><th class="px-4 py-3">Pedoman</th><th class="px-4 py-3">Kategori</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Isi</th><th class="px-4 py-3">Aksi</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                {% for d in docs %}
+                <tr class="{{ 'bg-slate-50/60 text-slate-500' if d.status == 'archived' }}">
+                    <td class="px-4 py-3">
+                        <div class="font-semibold text-slate-800">{{ d.title }}</div>
+                        <div class="text-[11px] text-slate-400">
+                            {% if d.origin == 'bawaan' %}Bawaan sistem{% else %}Diunggah {{ d.uploaded_at|wib }}{% if d.uploaded_by %} oleh {{ d.uploaded_by.email }}{% endif %}{% endif %}
+                            {% if d.version_label %} • versi {{ d.version_label }}{% endif %}
+                        </div>
+                    </td>
+                    <td class="px-4 py-3 capitalize">{{ d.category }}</td>
+                    <td class="px-4 py-3">
+                        {% if d.status == 'active' %}<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">Aktif</span>
+                        {% else %}<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold">Arsip</span>{% endif %}
+                    </td>
+                    <td class="px-4 py-3">{{ d.page_count }} hlm • {{ d.chunk_count }} potongan{% if d.file_size %} • {{ d.file_size|filesize }}{% endif %}</td>
+                    <td class="px-4 py-3">
+                        <div class="flex flex-wrap gap-1.5">
+                        {% if d.status == 'active' %}
+                            <form action="/admin/guidelines/{{ d.id }}/archive" method="post"
+                                  onsubmit="return confirm('Arsipkan pedoman ini? Chatbot tidak akan memakainya lagi (dapat diaktifkan kembali).')">
+                                <button class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold">Arsipkan</button></form>
+                        {% else %}
+                            <form action="/admin/guidelines/{{ d.id }}/restore" method="post">
+                                <button class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold">Aktifkan</button></form>
+                            <form action="/admin/guidelines/{{ d.id }}/delete" method="post"
+                                  onsubmit="return confirm('Hapus PERMANEN pedoman ini beserta potongan teksnya? Tindakan ini tidak dapat dibatalkan.')">
+                                <button class="px-2.5 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-semibold">Hapus</button></form>
+                        {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="5" class="px-4 py-8 text-center text-slate-400">Belum ada pedoman.</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
