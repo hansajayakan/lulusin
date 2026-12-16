@@ -20,6 +20,7 @@ from app.models import ChatMessage, ChatSession, DocumentCheck, User
 from app.migrations import ensure_schema
 from app.routers import admin_router, auth_router, chat_router, checker_router
 from app.services.guideline_service import bootstrap_builtin_guidelines
+from app.services.format_profile_service import bootstrap_default_profile
 from app.services.doc_checker_service import doc_checker_service
 from app.services.rag_service import rag_service
 
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         bootstrap_builtin_guidelines(db)
+        bootstrap_default_profile(db)
         seed_demo_user(db)
         seed_admin(db)
         purge_old_sessions(db)
