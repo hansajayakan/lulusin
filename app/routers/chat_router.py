@@ -9,7 +9,10 @@ from app.auth import require_user
 from app.config import BASE_DIR, settings
 from app.database import get_db
 from app.models import ChatMessage, ChatSession, User
+from app.services.llm_guard import RateLimiter
 from app.services.rag_service import rag_service
+
+chat_limiter = RateLimiter(settings.CHAT_RATE_LIMIT_PER_MIN)
 
 router = APIRouter(tags=["Chatbot RAG"])
 VALID_SCOPES = ("all", "magang", "skripsi")
@@ -118,6 +121,15 @@ async def send_chat_message(
         clean_msg = clean_msg[:MAX_MESSAGE_CHARS]
     if topic_scope not in VALID_SCOPES:
         topic_scope = "all"
+
+    wait_s = chat_limiter.check(user.id)
+    if wait_s:
+        # Status 200 agar HTMX tetap menampilkan pesan di area obrolan; pesan pengguna tidak disimpan
+        return HTMLResponse(
+            '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">'
+            f"Terlalu banyak pesan dalam waktu singkat. Silakan tunggu sekitar {int(wait_s) + 1} detik, lalu kirim ulang pertanyaan Anda."
+            "</div>"
+        )
 
     sess_obj = None
     if session_id and session_id.isdigit():

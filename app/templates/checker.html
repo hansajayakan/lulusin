@@ -38,6 +38,17 @@
                     </div>
 
                     <div>
+                        <label for="profile_id" class="block text-xs font-semibold text-slate-700 mb-1.5">Standar Format (Jurusan)</label>
+                        <select id="profile_id" name="profile_id"
+                                onchange="htmx.ajax('GET', '/api/checker/profile/' + this.value, {target: '#standard-summary', swap: 'innerHTML'})"
+                                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
+                            {% for p in profiles %}
+                            <option value="{{ p.id }}" {{ 'selected' if selected_profile and p.id == selected_profile.id }}>{{ p.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unggah File Microsoft Word (.docx)</label>
                         <input type="file" name="file" accept=".docx" required
                                class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-ibikkg-100 file:text-ibikkg-900 hover:file:bg-ibikkg-700 hover:file:text-white border border-dashed border-slate-300 rounded-xl p-3 cursor-pointer" />
@@ -51,13 +62,8 @@
                     </button>
                 </form>
 
-                <div class="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
-                    <div class="font-bold text-slate-800 mb-1">Acuan Standar Resmi IBI KKG:</div>
-                    <div>• Kertas: A4 (21 &times; 29,7 cm, &plusmn;0,05 cm)</div>
-                    <div>• Margin: Kiri 3 cm; Kanan, Atas, Bawah 2,5 cm</div>
-                    <div>• Font: Times New Roman 12 pt (Skripsi: TNR / Roman / Arial)</div>
-                    <div>• Spasi: 2,0 spasi (isi utama)</div>
-                    <div>• Bahasa: Ejaan baku KBBI &amp; <em>Italic</em> istilah asing</div>
+                <div id="standard-summary" class="mt-5 pt-4 border-t border-slate-100 text-[11px] text-slate-600 space-y-1">
+                    {% if selected_profile %}{% with p = selected_profile %}{% include "partials/checker_standard.html" %}{% endwith %}{% endif %}
                 </div>
             </div>
 

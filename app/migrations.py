@@ -39,4 +39,16 @@ def ensure_schema(engine: Engine) -> list[str]:
                 f"ALTER TABLE knowledge_chunks ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT {true_lit}"
             ))
             applied.append("knowledge_chunks.is_active")
+    dc_cols = _columns(engine, "document_checks")
+    with engine.begin() as conn:
+        if dc_cols and "profile_id" not in dc_cols:
+            # format_profiles dibuat oleh create_all() sebelum fungsi ini dipanggil
+            conn.execute(text(
+                "ALTER TABLE document_checks ADD COLUMN profile_id INTEGER "
+                "REFERENCES format_profiles(id) ON DELETE SET NULL"
+            ))
+            applied.append("document_checks.profile_id")
+        if dc_cols and "profile_name" not in dc_cols:
+            conn.execute(text("ALTER TABLE document_checks ADD COLUMN profile_name VARCHAR(120)"))
+            applied.append("document_checks.profile_name")
     return applied

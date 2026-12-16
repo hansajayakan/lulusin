@@ -1,0 +1,7 @@
+<div class="font-bold text-slate-800 mb-1">Acuan standar: {{ p.name }}</div>
+{% if p.description %}<div class="text-slate-500">{{ p.description }}</div>{% endif %}
+<div>• Kertas: A4 (21 &times; 29,7 cm)</div>
+<div>• Margin: Kiri {{ '%g'|format(p.margin_left_cm) }} cm; Kanan {{ '%g'|format(p.margin_right_cm) }} cm; Atas {{ '%g'|format(p.margin_top_cm) }} cm; Bawah {{ '%g'|format(p.margin_bottom_cm) }} cm (&plusmn;{{ '%g'|format(p.tolerance_cm) }} cm)</div>
+<div>• Font: {{ p.fonts_magang }} (magang); {{ p.fonts_skripsi }} (skripsi), {{ '%g'|format(p.font_size_pt) }} pt</div>
+<div>• Spasi: {{ '%g'|format(p.line_spacing) }} spasi (isi utama)</div>
+<div>• Bahasa: Ejaan baku KBBI &amp; <em>Italic</em> istilah asing</div>

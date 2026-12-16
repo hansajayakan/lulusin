@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import true
+from sqlalchemy import false, true
 from sqlalchemy import (
     Boolean,
     Column,
@@ -86,6 +86,8 @@ class DocumentCheck(Base):
     typo_issues = Column(Integer, nullable=False, default=0)
     italic_issues = Column(Integer, nullable=False, default=0)
     compliance_score = Column(Float, nullable=False, default=100.0)
+    profile_id = Column(Integer, ForeignKey("format_profiles.id", ondelete="SET NULL"), nullable=True, index=True)
+    profile_name = Column(String(120), nullable=True)  # salinan nama profil saat pemeriksaan (tetap ada bila profil dihapus)
     summary_json = Column(Text, nullable=True)
     checked_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -180,3 +182,25 @@ class KnowledgeChunk(Base):
     content = Column(Text, nullable=False)
     embedding_json = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class FormatProfile(Base):
+    """Standar format penulisan dokumen per program studi (dipakai Document Quality Checker)."""
+    __tablename__ = "format_profiles"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False, unique=True)
+    program_studi = Column(String(80), nullable=True)  # bila diisi: dipilih otomatis untuk mahasiswa prodi ini
+    description = Column(Text, nullable=True)           # mis. rujukan pedoman: 'Pedoman Skripsi FTI 2024/2025'
+    margin_left_cm = Column(Float, nullable=False, default=3.0)
+    margin_right_cm = Column(Float, nullable=False, default=2.5)
+    margin_top_cm = Column(Float, nullable=False, default=2.5)
+    margin_bottom_cm = Column(Float, nullable=False, default=2.5)
+    tolerance_cm = Column(Float, nullable=False, default=0.05)
+    font_size_pt = Column(Float, nullable=False, default=12.0)
+    line_spacing = Column(Float, nullable=False, default=2.0)
+    fonts_skripsi = Column(String(200), nullable=False, default="Times New Roman, Roman, Arial")
+    fonts_magang = Column(String(200), nullable=False, default="Times New Roman")
+    is_default = Column(Boolean, nullable=False, default=False, server_default=false())
+    is_active = Column(Boolean, nullable=False, default=True, server_default=true())
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

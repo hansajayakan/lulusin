@@ -6,6 +6,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from docx import Document
 from docx.oxml.ns import qn
 from app.config import settings
+from app.services.format_profile_service import FormatStandard, config_standard
 
 # Konstanta Konversi Office Open XML (ECMA-376) sesuai Bab III Skripsi:
 # 1 Inci = 2,54 cm = 72 Points (pt) = 1440 Twips = 914400 EMU
@@ -544,22 +545,20 @@ class DocumentQualityCheckerService:
                 else:
                     idx += 1
 
-    def analyze_docx(self, file_bytes: bytes, filename: str, doc_type: str = "skripsi") -> Dict[str, Any]:
+    def analyze_docx(
+        self, file_bytes: bytes, filename: str, doc_type: str = "skripsi",
+        standard: Optional[FormatStandard] = None,
+    ) -> Dict[str, Any]:
         self.load_dictionaries()
         doc_type = "magang" if doc_type == "magang" else "skripsi"
+        std_fmt = standard or config_standard()
+        tol = std_fmt.tolerance_cm
+        tol_label = f"±{tol:g}".replace(".", ",") + " cm"
         doc = Document(io.BytesIO(file_bytes))
         issues: List[IssueItem] = []
 
-        allowed_fonts = (
-            {"times new roman"}
-            if doc_type == "magang"
-            else {"times new roman", "roman", "arial"}
-        )
-        allowed_fonts_label = (
-            "Times New Roman"
-            if doc_type == "magang"
-            else "Times New Roman / Roman / Arial"
-        )
+        allowed_fonts = {f.lower() for f in std_fmt.fonts_for(doc_type)}
+        allowed_fonts_label = " / ".join(std_fmt.fonts_for(doc_type))
 
         # =====================================================================
         # 1. VALIDASI TATA LETAK FISIK (Ukuran Kertas A4 & Margin via XML Twips)
@@ -574,35 +573,35 @@ class DocumentQualityCheckerService:
             top_cm = round(emu_to_cm(sec.top_margin), 2)
             bottom_cm = round(emu_to_cm(sec.bottom_margin), 2)
 
-            portrait_ok = within_tolerance(width_cm, settings.PAPER_A4_WIDTH_CM) and within_tolerance(
-                height_cm, settings.PAPER_A4_HEIGHT_CM
+            portrait_ok = within_tolerance(width_cm, settings.PAPER_A4_WIDTH_CM, tol) and within_tolerance(
+                height_cm, settings.PAPER_A4_HEIGHT_CM, tol
             )
             # Halaman lanskap (mis. untuk tabel/gambar lebar) tetap A4 bila dimensinya tertukar
             landscape = width_cm > height_cm
-            landscape_ok = within_tolerance(width_cm, settings.PAPER_A4_HEIGHT_CM) and within_tolerance(
-                height_cm, settings.PAPER_A4_WIDTH_CM
+            landscape_ok = within_tolerance(width_cm, settings.PAPER_A4_HEIGHT_CM, tol) and within_tolerance(
+                height_cm, settings.PAPER_A4_WIDTH_CM, tol
             )
             paper_ok = portrait_ok or landscape_ok
 
             if landscape:
                 # Saat halaman diputar 90 derajat, sisi jilid (3 cm) berpindah ke atas atau bawah.
-                std = {"left": settings.MARGIN_TOP_CM, "right": settings.MARGIN_BOTTOM_CM}
-                binding_top = within_tolerance(top_cm, settings.MARGIN_LEFT_CM) and within_tolerance(
-                    bottom_cm, settings.MARGIN_RIGHT_CM)
-                binding_bottom = within_tolerance(bottom_cm, settings.MARGIN_LEFT_CM) and within_tolerance(
-                    top_cm, settings.MARGIN_RIGHT_CM)
-                left_ok = within_tolerance(left_cm, std["left"])
-                right_ok = within_tolerance(right_cm, std["right"])
+                std = {"left": std_fmt.margin_top_cm, "right": std_fmt.margin_bottom_cm}
+                binding_top = within_tolerance(top_cm, std_fmt.margin_left_cm, tol) and within_tolerance(
+                    bottom_cm, std_fmt.margin_right_cm, tol)
+                binding_bottom = within_tolerance(bottom_cm, std_fmt.margin_left_cm, tol) and within_tolerance(
+                    top_cm, std_fmt.margin_right_cm, tol)
+                left_ok = within_tolerance(left_cm, std["left"], tol)
+                right_ok = within_tolerance(right_cm, std["right"], tol)
                 top_ok = bottom_ok = binding_top or binding_bottom
                 std_left, std_right = std["left"], std["right"]
-                std_top = std_bottom = f"{settings.MARGIN_LEFT_CM}/{settings.MARGIN_RIGHT_CM}"
+                std_top = std_bottom = f"{std_fmt.margin_left_cm}/{std_fmt.margin_right_cm}"
             else:
-                left_ok = within_tolerance(left_cm, settings.MARGIN_LEFT_CM)
-                right_ok = within_tolerance(right_cm, settings.MARGIN_RIGHT_CM)
-                top_ok = within_tolerance(top_cm, settings.MARGIN_TOP_CM)
-                bottom_ok = within_tolerance(bottom_cm, settings.MARGIN_BOTTOM_CM)
-                std_left, std_right = settings.MARGIN_LEFT_CM, settings.MARGIN_RIGHT_CM
-                std_top, std_bottom = settings.MARGIN_TOP_CM, settings.MARGIN_BOTTOM_CM
+                left_ok = within_tolerance(left_cm, std_fmt.margin_left_cm, tol)
+                right_ok = within_tolerance(right_cm, std_fmt.margin_right_cm, tol)
+                top_ok = within_tolerance(top_cm, std_fmt.margin_top_cm, tol)
+                bottom_ok = within_tolerance(bottom_cm, std_fmt.margin_bottom_cm, tol)
+                std_left, std_right = std_fmt.margin_left_cm, std_fmt.margin_right_cm
+                std_top, std_bottom = std_fmt.margin_top_cm, std_fmt.margin_bottom_cm
 
             section_summaries.append({
                 "section": s_idx,
@@ -620,8 +619,8 @@ class DocumentQualityCheckerService:
                     severity="error",
                     location=loc,
                     found_value=f"{width_cm} cm × {height_cm} cm",
-                    expected_standard=f"A4 ({settings.PAPER_A4_WIDTH_CM} cm × {settings.PAPER_A4_HEIGHT_CM} cm, ±0,05 cm)",
-                    suggestion="Ubah Page Setup > Size menjadi A4 (21 × 29,7 cm) sesuai Buku Pedoman IBI KKG.",
+                    expected_standard=f"A4 ({settings.PAPER_A4_WIDTH_CM} cm × {settings.PAPER_A4_HEIGHT_CM} cm, {tol_label})",
+                    suggestion=f"Ubah Page Setup > Size menjadi A4 (21 × 29,7 cm) sesuai {std_fmt.name}.",
                 ))
 
             margin_checks = [
@@ -637,7 +636,7 @@ class DocumentQualityCheckerService:
                         severity="error",
                         location=f"{loc} ({label})",
                         found_value=f"{actual} cm",
-                        expected_standard=f"{std} cm (±0,05 cm)",
+                        expected_standard=f"{std} cm ({tol_label})",
                         suggestion=f"Sesuaikan {label} di Layout > Margins menjadi {std} cm.",
                     ))
 
@@ -714,7 +713,7 @@ class DocumentQualityCheckerService:
                 fname, fsize = self._resolve_run_font(run, para, default_font_name, default_font_size)
                 if fname and fname.lower() not in allowed_fonts and "Tidak terdeteksi" not in fname:
                     para_bad_fonts.add(fname)
-                if fsize is not None and not is_heading and abs(fsize - settings.STANDARD_FONT_SIZE_PT) > 0.5:
+                if fsize is not None and not is_heading and abs(fsize - std_fmt.font_size_pt) > 0.5:
                     if body_started:
                         para_bad_sizes.add(fsize)
 
@@ -726,7 +725,7 @@ class DocumentQualityCheckerService:
                     location=f"Paragraf {p_idx}",
                     found_value=f"Jenis font: {', '.join(sorted(para_bad_fonts))}",
                     expected_standard=allowed_fonts_label,
-                    suggestion=f"Ganti jenis huruf paragraf ini menjadi {allowed_fonts_label} sesuai Pedoman {doc_type.title()}.",
+                    suggestion=f"Ganti jenis huruf paragraf ini menjadi {allowed_fonts_label} sesuai {std_fmt.name}.",
                     context_snippet=snippet,
                 ))
 
@@ -738,8 +737,8 @@ class DocumentQualityCheckerService:
                     severity="warning",
                     location=f"Paragraf {p_idx}",
                     found_value=f"Ukuran font: {sizes_str}",
-                    expected_standard="12 pt",
-                    suggestion="Ubah ukuran huruf teks isi utama menjadi 12 pt.",
+                    expected_standard=f"{std_fmt.font_size_pt:g} pt",
+                    suggestion=f"Ubah ukuran huruf teks isi utama menjadi {std_fmt.font_size_pt:g} pt.",
                     context_snippet=snippet,
                 ))
 
@@ -747,15 +746,15 @@ class DocumentQualityCheckerService:
             if body_started and not is_heading and len(words_in_para) >= 18:
                 sp = self._resolve_line_spacing(para, doc)
                 is_quote = text.startswith('"') or text.startswith("“")
-                if sp is not None and not is_quote and not (1.85 <= sp <= 2.15) and spacing_issue_count < 25:
+                if sp is not None and not is_quote and not (std_fmt.line_spacing - 0.15 <= sp <= std_fmt.line_spacing + 0.15) and spacing_issue_count < 25:
                     spacing_issue_count += 1
                     issues.append(IssueItem(
                         category="Font & Spasi",
                         severity="warning",
                         location=f"Paragraf {p_idx}",
                         found_value=f"Spasi baris: {sp} spasi",
-                        expected_standard="2.0 spasi (isi utama)",
-                        suggestion="Atur Line Spacing paragraf isi menjadi Double (2.0 spasi).",
+                        expected_standard=f"{std_fmt.line_spacing:g} spasi (isi utama)",
+                        suggestion=f"Atur Line Spacing paragraf isi menjadi {std_fmt.line_spacing:g} spasi.",
                         context_snippet=snippet,
                     ))
 
@@ -813,6 +812,7 @@ class DocumentQualityCheckerService:
         return {
             "filename": filename,
             "doc_type": doc_type,
+            "profile_name": std_fmt.name,
             "total_paragraphs": total_paragraphs,
             "total_words": total_words,
             "total_issues": total_issues,

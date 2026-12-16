@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 from app.auth import require_user
 from app.config import BASE_DIR, settings
 from app.database import get_db
-from app.models import CheckIssue, DocumentCheck, User
+from app.models import CheckIssue, DocumentCheck, FormatProfile, User
+from app.services import format_profile_service as fps
 from app.services.doc_checker_service import doc_checker_service
 
 router = APIRouter(tags=["Automatic Document Quality Checker"])
@@ -66,6 +67,8 @@ async def checker_page(
         .limit(10)
         .all()
     )
+    profiles = fps.active_profiles(db)
+    selected = fps.profile_for_prodi(db, user.program_studi)
     return templates.TemplateResponse(
         request=request,
         name="checker.html",
@@ -74,7 +77,23 @@ async def checker_page(
             "active_nav": "checker",
             "app_name": settings.APP_NAME,
             "history": history,
+            "profiles": profiles,
+            "selected_profile": selected,
         },
+    )
+
+
+@router.get("/api/checker/profile/{profile_id}", response_class=HTMLResponse)
+async def profile_summary(
+    request: Request, profile_id: int,
+    user: User = Depends(require_user), db: Session = Depends(get_db),
+):
+    """Ringkasan standar profil (dimuat HTMX saat mahasiswa mengganti pilihan jurusan)."""
+    prof = db.get(FormatProfile, profile_id)
+    if not prof or not prof.is_active:
+        raise HTTPException(status_code=404, detail="Profil standar tidak ditemukan.")
+    return templates.TemplateResponse(
+        request=request, name="partials/checker_standard.html", context={"p": prof},
     )
 
 
@@ -83,6 +102,7 @@ async def analyze_document(
     request: Request,
     file: UploadFile = File(...),
     doc_type: str = Form("skripsi"),
+    profile_id: int | None = Form(None),
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
@@ -112,10 +132,13 @@ async def analyze_document(
     if container_error:
         return _error_box(f"<strong>Dokumen tidak valid:</strong> {html.escape(container_error)}")
 
+    profile = fps.resolve_profile(db, profile_id, user.program_studi)
+    standard = fps.to_standard(profile) if profile else fps.config_standard()
+
     try:
         # Parsing XML bersifat CPU-bound: jalankan di threadpool agar server tetap responsif
         report = await run_in_threadpool(
-            doc_checker_service.analyze_docx, raw_bytes, filename, doc_type
+            doc_checker_service.analyze_docx, raw_bytes, filename, doc_type, standard
         )
     except Exception as exc:
         return _error_box(
@@ -136,6 +159,8 @@ async def analyze_document(
         typo_issues=report["typo_issues"],
         italic_issues=report["italic_issues"],
         compliance_score=report["compliance_score"],
+        profile_id=profile.id if profile else None,
+        profile_name=standard.name,
         summary_json=json.dumps(
             {"default_font": report["default_font"], "sections": report["sections"]},
             ensure_ascii=False,
@@ -198,6 +223,7 @@ async def load_previous_check(
     report = {
         "filename": check_row.filename,
         "doc_type": check_row.doc_type,
+        "profile_name": check_row.profile_name,
         "total_paragraphs": check_row.total_paragraphs,
         "total_words": check_row.total_words,
         "total_issues": check_row.total_issues,

@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.schemas import PROGRAM_STUDI_OPTIONS
 from app.auth import ROLE_LABELS, ROLES, require_admin, revoke_user_sessions
 from app.config import settings
 from app.database import get_db
@@ -16,11 +17,13 @@ from app.models import (
     AdminAuditLog,
     ChatMessage,
     DocumentCheck,
+    FormatProfile,
     GuidelineDocument,
     KnowledgeChunk,
     User,
     UserSession,
 )
+from app.services import format_profile_service as fps
 from app.services import guideline_service
 from app.services.guideline_service import GuidelineError
 from app.services.rag_service import rag_service
@@ -415,3 +418,112 @@ async def session_revoke(session_id: int, request: Request, admin: User = Depend
 async def audit_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     logs = db.query(AdminAuditLog).order_by(AdminAuditLog.id.desc()).limit(200).all()
     return _render(request, "admin/audit.html", admin, admin_tab="audit", logs=logs)
+
+
+# ----------------------------------------------------------------------------- standar format per jurusan
+def _profile_form_values(
+    name: str, program_studi: str, description: str,
+    margin_left_cm: float, margin_right_cm: float, margin_top_cm: float, margin_bottom_cm: float,
+    tolerance_cm: float, font_size_pt: float, line_spacing: float, fonts_skripsi: str, fonts_magang: str,
+) -> dict:
+    return fps.validate_and_clean(
+        name, program_studi, description, margin_left_cm, margin_right_cm, margin_top_cm, margin_bottom_cm,
+        tolerance_cm, font_size_pt, line_spacing, fonts_skripsi, fonts_magang,
+    )
+
+
+@router.get("/formats", response_class=HTMLResponse)
+async def formats_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+    profiles = db.query(FormatProfile).order_by(FormatProfile.is_default.desc(), FormatProfile.name).all()
+    usage = dict(
+        db.query(DocumentCheck.profile_id, func.count(DocumentCheck.id))
+        .filter(DocumentCheck.profile_id.isnot(None)).group_by(DocumentCheck.profile_id).all()
+    )
+    edit_id = request.query_params.get("edit")
+    editing = db.get(FormatProfile, int(edit_id)) if edit_id and edit_id.isdigit() else None
+    return _render(request, "admin/formats.html", admin, admin_tab="formats", profiles=profiles, usage=usage,
+                   editing=editing, prodi_options=PROGRAM_STUDI_OPTIONS)
+
+
+@router.post("/formats/save")
+async def format_save(
+    request: Request,
+    profile_id: Optional[int] = Form(None),
+    name: str = Form(""), program_studi: str = Form(""), description: str = Form(""),
+    margin_left_cm: float = Form(3.0), margin_right_cm: float = Form(2.5),
+    margin_top_cm: float = Form(2.5), margin_bottom_cm: float = Form(2.5),
+    tolerance_cm: float = Form(0.05), font_size_pt: float = Form(12.0), line_spacing: float = Form(2.0),
+    fonts_skripsi: str = Form(""), fonts_magang: str = Form(""),
+    admin: User = Depends(require_admin), db: Session = Depends(get_db),
+):
+    back = "/admin/formats"
+    try:
+        vals = _profile_form_values(
+            name, program_studi, description, margin_left_cm, margin_right_cm, margin_top_cm, margin_bottom_cm,
+            tolerance_cm, font_size_pt, line_spacing, fonts_skripsi, fonts_magang,
+        )
+    except fps.ProfileError as exc:
+        return _back(None, back, err=str(exc))
+    if vals["program_studi"] and vals["program_studi"] not in PROGRAM_STUDI_OPTIONS:
+        return _back(None, back, err="Program studi tidak dikenali.")
+    if fps.name_taken(db, vals["name"], profile_id):
+        return _back(None, back, err=f"Nama profil '{vals['name']}' sudah dipakai.")
+
+    if profile_id:
+        prof = db.get(FormatProfile, profile_id)
+        if not prof:
+            return _back(None, back, err="Profil tidak ditemukan.")
+        for k, v in vals.items():
+            setattr(prof, k, v)
+        db.commit()
+        _audit(db, request, admin, "format.ubah", f"#{prof.id} {prof.name}")
+        return _back(None, back, ok=f"Profil '{prof.name}' diperbarui.")
+
+    prof = FormatProfile(**vals, is_default=False, is_active=True)
+    db.add(prof)
+    db.commit()
+    _audit(db, request, admin, "format.tambah", f"#{prof.id} {prof.name}")
+    return _back(None, back, ok=f"Profil '{prof.name}' ditambahkan.")
+
+
+@router.post("/formats/{profile_id}/default")
+async def format_make_default(profile_id: int, request: Request, admin: User = Depends(require_admin),
+                              db: Session = Depends(get_db)):
+    prof = db.get(FormatProfile, profile_id)
+    if not prof:
+        return _back(None, "/admin/formats", err="Profil tidak ditemukan.")
+    fps.set_default(db, prof)
+    _audit(db, request, admin, "format.jadikan_default", f"#{prof.id} {prof.name}")
+    return _back(None, "/admin/formats", ok=f"'{prof.name}' menjadi standar default.")
+
+
+@router.post("/formats/{profile_id}/toggle")
+async def format_toggle(profile_id: int, request: Request, admin: User = Depends(require_admin),
+                        db: Session = Depends(get_db)):
+    prof = db.get(FormatProfile, profile_id)
+    if not prof:
+        return _back(None, "/admin/formats", err="Profil tidak ditemukan.")
+    if prof.is_active and prof.is_default:
+        return _back(None, "/admin/formats", err="Profil default tidak dapat dinonaktifkan. Jadikan profil lain default lebih dulu.")
+    prof.is_active = not prof.is_active
+    db.commit()
+    _audit(db, request, admin, "format.aktifkan" if prof.is_active else "format.nonaktifkan", f"#{prof.id} {prof.name}")
+    return _back(None, "/admin/formats", ok=f"Profil '{prof.name}' {'diaktifkan' if prof.is_active else 'dinonaktifkan'}.")
+
+
+@router.post("/formats/{profile_id}/delete")
+async def format_delete(profile_id: int, request: Request, admin: User = Depends(require_admin),
+                        db: Session = Depends(get_db)):
+    prof = db.get(FormatProfile, profile_id)
+    if not prof:
+        return _back(None, "/admin/formats", err="Profil tidak ditemukan.")
+    if prof.is_default:
+        return _back(None, "/admin/formats", err="Profil default tidak dapat dihapus.")
+    name = prof.name
+    # Pada SQLite, FK 'SET NULL' tidak otomatis; nama profil tetap tersimpan di riwayat (profile_name)
+    db.query(DocumentCheck).filter(DocumentCheck.profile_id == prof.id).update(
+        {DocumentCheck.profile_id: None}, synchronize_session=False)
+    db.delete(prof)
+    db.commit()
+    _audit(db, request, admin, "format.hapus", f"#{profile_id} {name}")
+    return _back(None, "/admin/formats", ok=f"Profil '{name}' dihapus.")
