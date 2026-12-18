@@ -1,0 +1,61 @@
+{% set status = report.print_status %}
+{% set format_parts = [] %}
+{% if report.layout_issues %}{% set _ = format_parts.append(report.layout_issues ~ ' temuan tata letak') %}{% endif %}
+{% if report.font_spacing_issues %}{% set _ = format_parts.append(report.font_spacing_issues ~ ' temuan font dan spasi') %}{% endif %}
+{% set language = report.typo_issues + report.italic_issues %}
+{% set tone = {
+    'belum': 'border-red-200 bg-red-50 text-red-800',
+    'tinjau': 'border-amber-200 bg-amber-50 text-amber-900',
+    'lolos': 'border-emerald-200 bg-emerald-50 text-emerald-800',
+}[status] %}
+<div class="mt-5 flex items-start gap-3 rounded-xl border p-4 {{ tone }}">
+    <svg class="mt-0.5 h-6 w-6 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="9"></circle>
+        {% if status == 'belum' %}<path d="M9 9l6 6M15 9l-6 6"></path>{% elif status == 'tinjau' %}<path d="M12 7.5v5.5M12 16.5v.01"></path>{% else %}<path d="M8 12.5l2.7 2.7L16 9.5"></path>{% endif %}
+    </svg>
+    <div class="min-w-0 text-sm">
+        <h3 class="text-lg font-bold">{{ {'belum': 'Belum siap cetak', 'tinjau': 'Tinjau dulu sebelum mencetak', 'lolos': 'Lolos pemeriksaan otomatis'}[status] }}</h3>
+        {% if status == 'belum' %}
+        <p class="mt-1">Perbaiki dulu {{ format_parts | join(' dan ') }}.{% if language %} Setelah itu, tinjau {{ language }} temuan bahasa.{% endif %}</p>
+        {% elif language %}
+        <p class="mt-1">Tidak ada temuan tata letak, font, dan spasi. Masih ada {{ language }} temuan bahasa. Sebagian mungkin nama atau istilah yang memang benar, jadi periksa satu per satu.</p>
+        {% else %}
+        <p class="mt-1">Tidak ada temuan pada hal yang diperiksa. Beberapa hal tetap perlu Anda periksa sendiri.</p>
+        {% endif %}
+        {% if not report.body_detected %}
+        <p class="mt-2"><strong class="font-semibold">Pemeriksaan belum lengkap.</strong> Judul bab seperti "BAB I" tidak ditemukan. Ukuran font dan spasi baris belum diperiksa, dan istilah asing mungkin terlewat. Ketik "BAB I" langsung di judulnya (bukan lewat penomoran otomatis), lalu pindai ulang.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="mt-3 space-y-2 text-xs text-slate-600">
+    <details id="belum-diperiksa" class="rounded-xl border border-slate-200 px-4 py-2" {{ 'open' if not report.rows }}>
+        <summary class="cursor-pointer py-1 font-semibold text-slate-700">Yang tidak diperiksa sistem</summary>
+        <ul class="mb-2 mt-1 list-disc space-y-1 pl-5">
+            <li>Nomor halaman, header, footer, dan catatan kaki</li>
+            <li>Daftar isi, daftar tabel, daftar gambar, daftar pustaka, dan abstrak bahasa Inggris</li>
+            <li>Font di dalam tabel dan tulisan di dalam gambar</li>
+            <li>Spasi baris pada judul, kutipan, tabel, dan paragraf pendek</li>
+            <li>Perataan teks, indentasi, serta letak judul tabel dan gambar</li>
+            <li>Urutan bab, sitasi, dan isi naskah</li>
+        </ul>
+    </details>
+    <details class="rounded-xl border border-slate-200 px-4 py-2">
+        <summary class="cursor-pointer py-1 font-semibold text-slate-700">Skor Kepatuhan {{ report.compliance_score | angka }}% dan cara menghitungnya</summary>
+        <p class="mt-1">Skor membantu Anda melihat kemajuan revisi. Skor tinggi tidak berarti siap cetak.</p>
+        <table class="mb-2 mt-2 w-full max-w-md text-left">
+            <thead class="text-slate-500">
+                <tr><th class="py-1 pr-3 font-semibold">Bagian</th><th class="py-1 pr-3 font-semibold">Potongan</th><th class="py-1 text-right font-semibold">Poin</th></tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                {% for part in report.score_parts %}
+                <tr>
+                    <td class="py-1 pr-3">{{ part.label }}</td>
+                    <td class="py-1 pr-3">{{ part.per_issue | angka }} per temuan</td>
+                    <td class="py-1 text-right font-semibold text-slate-700">{{ part.points | angka }} dari {{ part.max | angka }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </details>
+</div>

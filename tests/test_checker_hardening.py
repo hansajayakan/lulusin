@@ -154,7 +154,7 @@ def test_penggabungan_tidak_menghilangkan_temuan():
 def test_laporan_menulis_x_dari_y_dan_csv_lengkap(mahasiswa):
     c = mahasiswa()
     r = periksa(c, docx_font_salah(60))
-    assert "60 paragraf" in r.text and "dan 55 lainnya" in r.text
+    assert "60 paragraf" in r.text and "BAB I PENDAHULUAN (60)" in r.text
     assert f"Menampilkan {MAX_LOCATIONS_SHOWN} dari 60 paragraf" in r.text
     assert re.search(r"Menampilkan \d+ baris dari \d+ temuan", r.text)
     csv = c.get("/api/checker/export/" + r.headers["HX-Push-Url"].rsplit("/", 1)[1]).text

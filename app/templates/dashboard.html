@@ -68,12 +68,10 @@
                         <div class="text-sm font-semibold text-slate-800 truncate">{{ c.filename }}</div>
                         <div class="text-xs text-slate-500">
                             Standar: <span class="uppercase font-medium">{{ c.doc_type }}</span> •
-                            {{ c.total_issues }} temuan revisi
+                            {{ c.total_issues }} temuan revisi • skor {{ ('%g' | format(c.compliance_score)) | replace('.', ',') }}%
                         </div>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full text-xs font-bold shrink-0 {{ 'bg-emerald-100 text-emerald-700' if c.compliance_score >= 85 else ('bg-amber-100 text-amber-700' if c.compliance_score >= 65 else 'bg-red-100 text-red-700') }}">
-                        {{ c.compliance_score }}%
-                    </span>
+                    {% with check = c %}{% include "partials/checker_pill.html" %}{% endwith %}
                 </div>
                 {% endfor %}
             </div>

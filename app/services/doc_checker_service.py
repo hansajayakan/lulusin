@@ -1,6 +1,7 @@
 import io
 import json
 import re
+from collections import Counter
 from dataclasses import dataclass, asdict
 from typing import Any, Dict, List, Optional, Set, Tuple
 from docx import Document
@@ -101,6 +102,108 @@ class IssueItem:
 MAX_LOCATIONS_SHOWN = 25
 
 
+LOC_SEP = " › "
+MAX_LOCATION_LEN = 100  # check_issues.location adalah VARCHAR(100)
+
+_BAB_RE = re.compile(r"^BAB\s*[IVX]+\b", re.IGNORECASE)
+_SUBBAB_RE = re.compile(r"^\d+(?:\.\d+)+\.?\s+\S")
+_LETTER_SUBBAB_RE = re.compile(r"^[A-Z]\.\s+\S")
+_TOC_LINE_RE = re.compile(r"(?:\.{3,}|…|\t)\s*[ivxlc\d]+\s*$", re.IGNORECASE)
+_FRONT_BACK_TITLES = {
+    "KATA PENGANTAR", "ABSTRAK", "ABSTRACT", "DAFTAR ISI", "DAFTAR TABEL", "DAFTAR GAMBAR",
+    "DAFTAR LAMPIRAN", "DAFTAR PUSTAKA",
+}
+
+
+def _shorten(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:max(limit - 1, 1)].rstrip() + "…"
+
+
+def make_location(chapter: str, sub: str, tail: str) -> str:
+    """'BAB II TINJAUAN PUSTAKA › 2.1 Landasan Teori › paragraf ke-3', maksimal 100 karakter."""
+    chapter = _shorten(chapter, 40)
+    if sub:
+        sub = _shorten(sub, MAX_LOCATION_LEN - len(chapter) - len(tail) - 2 * len(LOC_SEP))
+    return LOC_SEP.join(part for part in (chapter, sub, tail) if part)
+
+
+def make_excerpt(text: str, start: int = 0, end: int = 0, before: int = 55, after: int = 75) -> str:
+    """Kutipan di sekitar text[start:end], dipotong di batas kata. Teks pendek dikembalikan utuh."""
+    if len(text.strip()) <= 140:
+        return text.strip()
+    left = max(0, start - before)
+    if left:
+        space = text.find(" ", left, start)
+        left = space + 1 if space != -1 else start
+    right = min(len(text), end + after)
+    if right < len(text):
+        space = text.rfind(" ", end, right)
+        right = space if space > left else right
+    return ("…" if text[:left].strip() else "") + text[left:right].strip() + ("…" if text[right:].strip() else "")
+
+
+def excerpt_parts(snippet: str, found_value: str) -> Dict[str, str]:
+    """
+    Memecah kutipan menjadi sebelum/kata/sesudah agar kata yang salah bisa ditandai, dan menyiapkan
+    potongan teks yang persis ada di dokumen untuk ditempel ke kotak Ctrl+F di Word.
+    """
+    snippet = snippet or ""
+    found = re.match(r"'(.+?)'(?: \(|$)", found_value or "")
+    hit = None
+    if found:
+        # Frasa asing disimpan dengan spasi, padahal di dokumen bisa dipisah tanda hubung atau garis miring
+        words = r"[\s/-]+".join(re.escape(w) for w in found.group(1).split())
+        hit = re.search(rf"(?<!\w){words}(?!\w)", snippet, re.IGNORECASE)
+    start, end = hit.span() if hit else (0, 0)
+
+    # Kotak Find Word hanya mencocokkan satu baris tanpa tab
+    core = re.sub(r"^(?:…|\.{3})|(?:…|\.{3})$", lambda m: " " * len(m.group(0)), snippet)
+    segments = [m for m in re.finditer(r"[^\t\n\r\v\f]+", core) if m.group(0).strip()]
+    seg = next((m for m in segments if m.start() <= start < m.end()), segments[0] if segments else None)
+    find_text = ""
+    if seg:
+        left, right = seg.span()
+        if right - left > 80:
+            if hit and start - left > 30:
+                space = core.find(" ", start - 30, start)
+                left = space + 1 if space != -1 else start
+            if right - left > 80:
+                limit = min(right, max(left + 80, end))
+                space = core.rfind(" ", max(end, left + 1), limit)
+                right = space if space != -1 else limit
+        find_text = core[left:right].strip().replace("^", "^^")  # ^ adalah kode khusus di Find Word
+    return {"before": snippet[:start], "hit": snippet[start:end], "after": snippet[end:], "find_text": find_text}
+
+
+# (nama kolom jumlah temuan, label, poin maksimal, potongan per temuan)
+SCORE_RULES = (
+    ("layout_issues", "Tata letak", 40.0, 8.0),
+    ("font_spacing_issues", "Font dan spasi", 25.0, 2.5),
+    ("typo_issues", "Ejaan KBBI", 20.0, 2.0),
+    ("italic_issues", "Istilah asing", 15.0, 1.0),
+)
+
+
+def score_breakdown(counts: Dict[str, int]) -> List[Dict[str, Any]]:
+    """Rincian skor kepatuhan (0-100). Dipakai menghitung skor sekaligus menjelaskannya di laporan."""
+    return [
+        {"label": label, "count": counts[key], "max": top, "per_issue": cut,
+         "points": max(0.0, top - counts[key] * cut)}
+        for key, label, top, cut in SCORE_RULES
+    ]
+
+
+def _summarize_places(locations: List[str]) -> str:
+    """Ringkasan letak semua temuan gabungan: jumlah per bab."""
+    if any(LOC_SEP not in loc for loc in locations):  # hasil versi lama: 'Paragraf 12'
+        text = "No. " + ", ".join(loc.replace("Paragraf ", "") for loc in locations[:5])
+        return text + (f", dan {len(locations) - 5} lainnya" if len(locations) > 5 else "")
+    per_chapter = Counter(loc.split(LOC_SEP, 1)[0] for loc in locations)  # urutan kemunculan dipertahankan
+    parts = [f"{name} ({n})" for name, n in list(per_chapter.items())[:4]]
+    rest = len(per_chapter) - len(parts)
+    return "; ".join(parts) + (f"; dan {rest} bagian lain" if rest else "")
+
+
 def group_issues(issues: List[Dict[str, Any]], max_locations: int = MAX_LOCATIONS_SHOWN) -> List[Dict[str, Any]]:
     """
     Menggabungkan temuan Font & Spasi yang sama persis (nilai, standar, dan saran sama) menjadi satu
@@ -109,17 +212,23 @@ def group_issues(issues: List[Dict[str, Any]], max_locations: int = MAX_LOCATION
     rows: List[Dict[str, Any]] = []
     by_key: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
     for item in issues:
-        place = {"location": item["location"], "snippet": item.get("context_snippet") or ""}
         key = (item["found_value"], item["expected_standard"], item["suggestion"])
         row = by_key.get(key) if item["category"] == "Font & Spasi" else None
         if row is None:
-            row = {**item, "count": 0, "places": []}
+            row = {**item, "places": [], "locations": []}
             rows.append(row)
             if item["category"] == "Font & Spasi":
                 by_key[key] = row
-        row["count"] += 1
+        row["locations"].append(item["location"])
         if len(row["places"]) < max_locations:
-            row["places"].append(place)
+            row["places"].append({
+                "location": item["location"],
+                **excerpt_parts(item.get("context_snippet") or "", item["found_value"]),
+            })
+    for row in rows:
+        locations = row.pop("locations")
+        row["count"] = len(locations)
+        row["where"] = _summarize_places(locations) if len(locations) > 1 else locations[0]
     return rows
 
 
@@ -323,6 +432,63 @@ class DocumentQualityCheckerService:
             pass
         return None
 
+    def _build_locations(self, doc) -> Tuple[List[str], List[Tuple[str, str]]]:
+        """
+        Letak setiap paragraf (bab, subbab, paragraf ke-n di bawah judul itu) dan bab/subbab setiap
+        tabel. "Paragraf 128" tidak bisa dicari di Word, sedangkan judul bab terlihat di dokumen.
+        """
+        para_locs: List[str] = []
+        table_heads: List[Tuple[str, str]] = []
+        paragraphs = iter(doc.paragraphs)  # anak langsung <w:body>, urutannya sama dengan perulangan ini
+        chapter, sub, nth, title_pending = "Bagian awal", "", 0, False
+
+        for el in doc.element.body.iterchildren():
+            if el.tag == qn("w:tbl"):
+                table_heads.append((chapter, sub))
+                continue
+            if el.tag != qn("w:p"):
+                continue
+            para = next(paragraphs)
+            raw = para.text.strip()
+            text = re.sub(r"\s+", " ", raw)
+            if not text:
+                para_locs.append("")
+                continue
+            style = (para.style.name or "") if para.style else ""
+            n_words = len(text.split())
+            toc_line = style.upper().startswith("TOC") or bool(_TOC_LINE_RE.search(raw))
+            is_title = not toc_line and n_words <= 20 and not text.endswith((".", ";", ","))
+
+            if is_title and _BAB_RE.match(text):
+                chapter, sub, nth = text, "", 0
+                # "BAB I" dan judulnya sering ditulis dalam dua paragraf
+                title_pending = re.fullmatch(r"BAB\s*[IVX]+:?", text, re.IGNORECASE) is not None
+                para_locs.append(make_location(chapter, "", "judul bab"))
+                continue
+            if is_title and (
+                text.upper() in _FRONT_BACK_TITLES
+                or style == "Heading 1"
+                or (text.startswith("LAMPIRAN") and n_words <= 10)
+                or (title_pending and n_words <= 12 and text.isupper())
+            ):
+                chapter = f"{chapter} {text}" if title_pending else text
+                sub, nth, title_pending = "", 0, False
+                para_locs.append(make_location(chapter, "", "judul bab"))
+                continue
+            title_pending = False
+            bold = all(r.bold for r in para.runs if r.text.strip())
+            if is_title and (
+                re.fullmatch(r"Heading [2-9]", style)
+                or (n_words <= 14 and _SUBBAB_RE.match(text))
+                or (n_words <= 14 and bold and _LETTER_SUBBAB_RE.match(text))
+            ):
+                sub, nth = text, 0
+                para_locs.append(make_location(chapter, sub, "judul subbab"))
+                continue
+            nth += 1
+            para_locs.append(make_location(chapter, sub, f"paragraf ke-{nth}"))
+        return para_locs, table_heads
+
     def _build_char_italic_map(self, paragraph) -> Tuple[str, List[bool]]:
         """
         Merekonstruksi teks paragraf karakter-per-karakter beserta status italic-nya.
@@ -429,16 +595,16 @@ class DocumentQualityCheckerService:
         text = paragraph.text.strip()
         if not text:
             return
-        snippet = text[:140] + ("..." if len(text) > 140 else "")
+        raw = paragraph.text
 
         # --- A. Rule-Based NLP: Deteksi Typo & Kata Tidak Baku KBBI ---
         if check_typo:
-            lower_para = text.lower()
             seen_typos: Set[str] = set()
 
             # 1. Cek frasa tidak baku multi-kata
             for nonstd, baku in self.nonstandard_map.items():
-                if " " in nonstd and re.search(rf"\b{re.escape(nonstd)}\b", lower_para):
+                hit = re.search(rf"\b{re.escape(nonstd)}\b", raw, re.IGNORECASE) if " " in nonstd else None
+                if hit:
                     if nonstd not in seen_typos:
                         seen_typos.add(nonstd)
                         issues.append(IssueItem(
@@ -448,11 +614,12 @@ class DocumentQualityCheckerService:
                             found_value=f"'{nonstd}'",
                             expected_standard=f"'{baku}' (Baku KBBI)",
                             suggestion=f"Perbaiki penulisan '{nonstd}' menjadi '{baku}'.",
-                            context_snippet=snippet,
+                            context_snippet=make_excerpt(raw, *hit.span()),
                         ))
 
             # 2. Cek kata tunggal (kamus tidak baku + indikasi typo jarak Levenshtein = 1)
-            for raw_tok in re.findall(r"\b[A-Za-z][A-Za-z-]*\b", text):
+            for word in re.finditer(r"\b[A-Za-z][A-Za-z-]*\b", raw):
+                raw_tok = word.group(0)
                 tok_low = raw_tok.lower()
                 if len(tok_low) < 2 or tok_low in seen_typos:
                     continue
@@ -466,7 +633,7 @@ class DocumentQualityCheckerService:
                         found_value=f"'{raw_tok}'",
                         expected_standard=f"'{baku}' (Baku KBBI)",
                         suggestion=f"Ganti kata tidak baku/typo '{raw_tok}' menjadi '{baku}'.",
-                        context_snippet=snippet,
+                        context_snippet=make_excerpt(raw, *word.span()),
                     ))
                     continue
 
@@ -488,7 +655,7 @@ class DocumentQualityCheckerService:
                             found_value=f"'{raw_tok}' (indikasi typo)",
                             expected_standard=f"Kemungkinan: '{suggestion_word}'",
                             suggestion=f"Periksa ejaan '{raw_tok}'; kemungkinan maksud Anda adalah '{suggestion_word}'.",
-                            context_snippet=snippet,
+                            context_snippet=make_excerpt(raw, *word.span()),
                         ))
 
         # --- B. Rule-Based NLP: Validasi Cetak Miring (Italic) Istilah Asing ---
@@ -558,6 +725,12 @@ class DocumentQualityCheckerService:
                     phrase_key = phrase.lower()
                     if phrase_key not in seen_phrases:
                         seen_phrases.add(phrase_key)
+                        # full_text tidak memuat teks hyperlink; kutip dari teks lengkap bila berbeda
+                        source, at = full_text, m.start()
+                        if full_text != raw:
+                            same = re.search(rf"\b{re.escape(full_text[m.start():end_pos])}\b", raw)
+                            if same:
+                                source, at = raw, same.start()
                         issues.append(IssueItem(
                             category="Istilah Asing",
                             severity="warning",
@@ -565,7 +738,7 @@ class DocumentQualityCheckerService:
                             found_value=f"'{phrase}' (belum dicetak miring)",
                             expected_standard=f"*{phrase}* (Cetak Miring / Italic)",
                             suggestion=f"Format istilah asing '{phrase}' dengan cetak miring (Italic / Ctrl+I) sesuai Pedoman IBI KKG.",
-                            context_snippet=snippet,
+                            context_snippet=make_excerpt(source, at, at + end_pos - m.start()),
                         ))
                     idx = j
                 else:
@@ -684,6 +857,7 @@ class DocumentQualityCheckerService:
         in_english_abstract = False
         body_started = False
         preface_started = False
+        para_locs, table_heads = self._build_locations(doc)
 
         for p_idx, para in enumerate(doc.paragraphs, start=1):
             text = para.text.strip()
@@ -730,30 +904,35 @@ class DocumentQualityCheckerService:
                 or re.match(r"^BAB\s*[IVX]+\b", upper_norm) is not None
                 or len(words_in_para) <= 6
             )
-            snippet = text[:140] + ("..." if len(text) > 140 else "")
 
             # --- 2a. Validasi Font & Ukuran Huruf ---
             para_bad_fonts = set()
             para_bad_sizes = set()
+            first_bad = {}  # posisi run pertama yang bermasalah, agar kutipannya tepat
+            offset = 0
             for run in para.runs:
+                run_start = offset
+                offset += len(run.text or "")
                 if not run.text or not run.text.strip():
                     continue
                 fname, fsize = self._resolve_run_font(run, para, default_font_name, default_font_size)
                 if fname and fname.lower() not in allowed_fonts and "Tidak terdeteksi" not in fname:
                     para_bad_fonts.add(fname)
+                    first_bad.setdefault("font", run_start)
                 if fsize is not None and not is_heading and abs(fsize - std_fmt.font_size_pt) > 0.5:
                     if body_started:
                         para_bad_sizes.add(fsize)
+                        first_bad.setdefault("size", run_start)
 
             if para_bad_fonts:
                 issues.append(IssueItem(
                     category="Font & Spasi",
                     severity="warning",
-                    location=f"Paragraf {p_idx}",
+                    location=para_locs[p_idx - 1],
                     found_value=f"Jenis font: {', '.join(sorted(para_bad_fonts))}",
                     expected_standard=allowed_fonts_label,
                     suggestion=f"Ganti jenis huruf paragraf ini menjadi {allowed_fonts_label} sesuai {std_fmt.name}.",
-                    context_snippet=snippet,
+                    context_snippet=make_excerpt(para.text, first_bad["font"], first_bad["font"], 0, 140),
                 ))
 
             if para_bad_sizes:
@@ -761,11 +940,11 @@ class DocumentQualityCheckerService:
                 issues.append(IssueItem(
                     category="Font & Spasi",
                     severity="warning",
-                    location=f"Paragraf {p_idx}",
+                    location=para_locs[p_idx - 1],
                     found_value=f"Ukuran font: {sizes_str}",
                     expected_standard=f"{std_fmt.font_size_pt:g} pt",
                     suggestion=f"Ubah ukuran huruf teks isi utama menjadi {std_fmt.font_size_pt:g} pt.",
-                    context_snippet=snippet,
+                    context_snippet=make_excerpt(para.text, first_bad["size"], first_bad["size"], 0, 140),
                 ))
 
             # --- 2b. Validasi Jarak Spasi Baris (pada isi utama Bab I-V) ---
@@ -776,11 +955,11 @@ class DocumentQualityCheckerService:
                     issues.append(IssueItem(
                         category="Font & Spasi",
                         severity="warning",
-                        location=f"Paragraf {p_idx}",
+                        location=para_locs[p_idx - 1],
                         found_value=f"Spasi baris: {sp} spasi",
                         expected_standard=f"{std_fmt.line_spacing:g} spasi (isi utama)",
                         suggestion=f"Atur Line Spacing paragraf isi menjadi {std_fmt.line_spacing:g} spasi.",
-                        context_snippet=snippet,
+                        context_snippet=make_excerpt(para.text, after=140),
                     ))
 
             # --- 2c. Validasi Typo KBBI & Italic Istilah Asing ---
@@ -790,7 +969,7 @@ class DocumentQualityCheckerService:
             allow_italic_check = (body_started or preface_started) and not is_all_caps_title
             self._scan_paragraph_language(
                 paragraph=para,
-                location=f"Paragraf {p_idx}",
+                location=para_locs[p_idx - 1],
                 issues=issues,
                 check_italic=allow_italic_check,
                 check_typo=True,
@@ -799,7 +978,7 @@ class DocumentQualityCheckerService:
         # =====================================================================
         # 3. VALIDASI KEBAHASAAN & FONT DI DALAM TABEL (.docx tables)
         # =====================================================================
-        for t_idx, table in enumerate(doc.tables, start=1):
+        for t_idx, (table, head) in enumerate(zip(doc.tables, table_heads), start=1):
             seen_cells: set = set()  # menyimpan elemen <w:tc> (objek lxml tetap hidup -> identitas stabil)
             for r_idx, row in enumerate(table.rows, start=1):
                 for c_idx, cell in enumerate(row.cells, start=1):
@@ -811,7 +990,7 @@ class DocumentQualityCheckerService:
                         ctext = para.text.strip()
                         if len(ctext) < 4:
                             continue
-                        loc = f"Tabel {t_idx} (Baris {r_idx}, Kolom {c_idx})"
+                        loc = make_location(*head, f"tabel ke-{t_idx}, baris {r_idx}, kolom {c_idx}")
                         self._scan_paragraph_language(
                             paragraph=para,
                             location=loc,
@@ -827,12 +1006,10 @@ class DocumentQualityCheckerService:
         italic_issues = sum(1 for i in issues if i.category == "Istilah Asing")
         total_issues = len(issues)
 
-        # Skor kepatuhan (0 - 100): bobot tata letak 40%, font/spasi 25%, typo 20%, italic 15%
-        score_layout = max(0.0, 40.0 - layout_issues * 8.0)
-        score_font = max(0.0, 25.0 - min(font_spacing_issues, 10) * 2.5)
-        score_typo = max(0.0, 20.0 - min(typo_issues, 10) * 2.0)
-        score_italic = max(0.0, 15.0 - min(italic_issues, 15) * 1.0)
-        compliance_score = round(score_layout + score_font + score_typo + score_italic, 1)
+        compliance_score = round(sum(part["points"] for part in score_breakdown({
+            "layout_issues": layout_issues, "font_spacing_issues": font_spacing_issues,
+            "typo_issues": typo_issues, "italic_issues": italic_issues,
+        })), 1)
 
         return {
             "filename": filename,
@@ -848,6 +1025,8 @@ class DocumentQualityCheckerService:
             "compliance_score": compliance_score,
             "default_font": f"{default_font_name or 'N/A'} ({default_font_size or 'N/A'} pt)",
             "sections": section_summaries,
+            # Tanpa judul "BAB I", ukuran font dan spasi isi tidak diperiksa; laporan harus mengatakannya
+            "body_detected": body_started,
             # Disimpan bersama hasil agar laporan lama tetap benar walau Admin mengubah profil kemudian
             "standard": {
                 "paper_width_cm": settings.PAPER_A4_WIDTH_CM,

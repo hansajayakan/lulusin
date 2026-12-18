@@ -13,7 +13,12 @@ from app.config import settings
 from app.database import get_db
 from app.models import CheckIssue, DocumentCheck, FormatProfile, User
 from app.services import format_profile_service as fps
-from app.services.doc_checker_service import doc_checker_service, group_issues
+from app.services.doc_checker_service import (
+    doc_checker_service,
+    excerpt_parts,
+    group_issues,
+    score_breakdown,
+)
 from app.templating import templates
 
 router = APIRouter(tags=["Automatic Document Quality Checker"])
@@ -111,6 +116,12 @@ def _report_from_row(row: DocumentCheck) -> dict:
         "typo_issues": row.typo_issues,
         "italic_issues": row.italic_issues,
         "compliance_score": row.compliance_score,
+        "print_status": row.print_status,
+        "body_detected": row.body_detected,
+        "score_parts": score_breakdown({
+            "layout_issues": row.layout_issues, "font_spacing_issues": row.font_spacing_issues,
+            "typo_issues": row.typo_issues, "italic_issues": row.italic_issues,
+        }),
         "default_font": summary.get("default_font", "N/A"),
         "sections": summary.get("sections", []),
         "standard": standard,
@@ -248,6 +259,7 @@ async def analyze_document(
                 "default_font": report["default_font"],
                 "sections": report["sections"],
                 "standard": report["standard"],
+                "body_detected": report["body_detected"],
                 "prodi_notice": fps.prodi_notice(db, profile, user.program_studi),
             },
             ensure_ascii=False,
@@ -313,13 +325,14 @@ async def export_check_csv(
     writer = csv.writer(buf)
     writer.writerow([
         "No", "Kategori", "Tingkat", "Lokasi",
-        "Temuan Dokumen", "Standar Pedoman IBI KKG", "Saran Perbaikan", "Cuplikan Teks",
+        "Temuan Dokumen", "Standar Pedoman IBI KKG", "Saran Perbaikan", "Cuplikan Teks", "Teks untuk Ctrl+F di Word",
     ])
     for idx, issue in enumerate(check_row.issues, start=1):
         writer.writerow([
             idx, issue.category, issue.severity, issue.location,
             _csv_safe(issue.found_value), _csv_safe(issue.expected_standard),
             _csv_safe(issue.suggestion), _csv_safe(issue.context_snippet),
+            _csv_safe(excerpt_parts(issue.context_snippet, issue.found_value)["find_text"]),
         ])
 
     buf.seek(0)

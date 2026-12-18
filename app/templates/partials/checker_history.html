@@ -8,11 +8,9 @@
                             class="w-full text-left p-2.5 rounded-xl border border-slate-100 hover:border-ibikkg-700 hover:bg-slate-50 transition flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <div class="text-xs font-semibold text-slate-800 truncate">{{ h.filename }}</div>
-                            <div class="text-[11px] text-slate-400 uppercase">{{ h.doc_type }} • {{ h.total_issues }} temuan</div>
+                            <div class="text-[11px] text-slate-500">{{ h.doc_type | capitalize }} • {{ h.total_issues }} temuan • skor {{ h.compliance_score | angka }}%</div>
                         </div>
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ 'bg-emerald-100 text-emerald-700' if h.compliance_score >= 85 else 'bg-amber-100 text-amber-700' }}">
-                            {{ h.compliance_score }}%
-                        </span>
+                        {% with check = h %}{% include "partials/checker_pill.html" %}{% endwith %}
                     </a>
                     {% endfor %}
                 </div>

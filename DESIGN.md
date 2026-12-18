@@ -264,7 +264,7 @@ Calm and decisive: solid navy for the main action, quiet outlines for secondary 
 - **Assistant bubble:** Paper with Hairline border, left-aligned, 88% max width. Header row has the uppercase "Asisten RAG IBI KKG" micro label and an emerald similarity pill. The body is rendered Markdown (`.md-rendered`: 1.65 line height, navy h3/h4 at 0.92rem, bordered tables). Ends with "Sumber Pedoman Terverifikasi" citation chips above a slate-100 divider.
 
 ### Signature: Compliance report
-- Header pairs the filename and document-type badge with a large score (800 weight, status-colored) and stacked Unduh CSV / Cetak Laporan actions.
+- Header pairs the filename and document-type badge with stacked Unduh CSV / Cetak Laporan actions. Below it, one tinted status box states the verdict: Belum siap cetak (red: any layout, font or spacing finding), Tinjau dulu (amber: only language findings, or an incomplete check), Lolos pemeriksaan otomatis (emerald). The score is secondary, uncolored, and explained in a disclosure. The report always lists what the system does not check.
 - Below sit four inset breakdown tiles (layout, font & spacing, KBBI typo, foreign-term italics) and a measurement table. Each cell shows the measured value in cm with ✓ (emerald) or ✗ (red, bold) against the standard printed in the header.
 - The report is print-ready: `.no-print` hides nav and actions, and the canvas turns white.
 

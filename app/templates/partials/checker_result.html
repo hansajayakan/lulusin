@@ -7,6 +7,13 @@
     {% endif %}
 </td>
 {% endmacro %}
+{% macro excerpt(place) %}"{{ place.before }}{% if place.hit %}<mark class="rounded bg-amber-100 px-0.5 font-semibold text-amber-900">{{ place.hit }}</mark>{% endif %}{{ place.after }}"{% endmacro %}
+{% macro copy_button(place) %}
+{% if place.find_text %}
+<button type="button" data-copy-text="{{ place.find_text }}"
+        class="no-print mt-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-ibikkg-700 hover:bg-slate-50 transition">Salin untuk Ctrl+F</button>
+{% endif %}
+{% endmacro %}
 <div class="space-y-6">
     <!-- Header Ringkasan Skor -->
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
@@ -21,12 +28,6 @@
                 </p>
             </div>
             <div class="flex items-center gap-4 shrink-0">
-                <div class="text-right">
-                    <div class="text-xs text-slate-500 font-medium">Skor Kepatuhan</div>
-                    <div class="text-3xl font-extrabold {{ 'text-emerald-600' if report.compliance_score >= 85 else ('text-amber-600' if report.compliance_score >= 65 else 'text-red-600') }}">
-                        {{ report.compliance_score }}%
-                    </div>
-                </div>
                 <div class="flex flex-col gap-1.5 no-print">
                     <a href="/api/checker/export/{{ check_id }}"
                        class="px-3 py-1.5 rounded-lg bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-xs font-semibold text-center transition">
@@ -39,6 +40,8 @@
                 </div>
             </div>
         </div>
+
+        {% include "partials/checker_status.html" %}
 
         {% with prodi_notice = report.prodi_notice %}{% include "partials/checker_prodi_notice.html" %}{% endwith %}
         {% if report.maybe_truncated %}
@@ -122,6 +125,9 @@
             <div>
                 <h3 class="font-bold text-slate-900 text-base">Tabel Catatan Revisi Otomatis ({{ report.total_issues }} Temuan)</h3>
                 <p class="text-xs text-slate-500">Perbaiki seluruh temuan berikut sebelum mencetak dokumen untuk bimbingan atau pengumpulan.</p>
+                {% if report.rows %}
+                <p class="mt-1 text-xs text-slate-600 no-print">Untuk menemukannya di Word: klik <strong class="font-semibold">Salin untuk Ctrl+F</strong>, buka dokumen, tekan Ctrl+F, lalu tempel.</p>
+                {% endif %}
                 {% if report.rows | length < report.total_issues %}
                 <p class="mt-1 text-xs text-slate-600">Menampilkan {{ report.rows | length }} baris dari {{ report.total_issues }} temuan. Temuan font dan spasi yang sama digabung dalam satu baris.</p>
                 {% endif %}
@@ -142,7 +148,7 @@
                     <tr>
                         <th class="px-4 py-3 w-10">No</th>
                         <th class="px-4 py-3 w-32">Kategori</th>
-                        <th class="px-4 py-3 w-32">Lokasi</th>
+                        <th class="px-4 py-3 w-40">Lokasi</th>
                         <th class="px-4 py-3">Temuan Dokumen</th>
                         <th class="px-4 py-3">Standar Pedoman</th>
                         <th class="px-4 py-3">Saran Perbaikan</th>
@@ -163,17 +169,16 @@
                         <td class="px-4 py-3 font-semibold text-slate-700">
                             {% if item.count > 1 %}
                             {{ item.count }} paragraf
-                            <div class="mt-1 text-[11px] font-normal text-slate-500">
-                                No. {{ item.places[:5] | map(attribute='location') | map('replace', 'Paragraf ', '') | join(', ') }}{% if item.count > 5 %}, dan {{ item.count - 5 }} lainnya{% endif %}
-                            </div>
+                            <div class="mt-1 text-[11px] font-normal text-slate-500">{{ item.where }}</div>
                             {% else %}
-                            {{ item.location }}
+                            {{ item.where }}
                             {% endif %}
                         </td>
                         <td class="px-4 py-3">
                             <div class="font-semibold text-red-700">{{ item.found_value }}</div>
                             {% if item.count == 1 and item.context_snippet %}
-                            <div class="mt-1 text-[11px] text-slate-400 italic line-clamp-2">"{{ item.context_snippet }}"</div>
+                            <div class="mt-1 text-[11px] text-slate-600 break-words">{{ excerpt(item.places[0]) }}</div>
+                            {{ copy_button(item.places[0]) }}
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 text-emerald-700 font-medium">{{ item.expected_standard }}</td>
@@ -186,7 +191,11 @@
                                 <summary class="inline-block cursor-pointer py-1 font-semibold text-ibikkg-700 hover:underline">Lihat paragraf yang terkena</summary>
                                 <ul class="mt-1 space-y-1.5">
                                     {% for place in item.places %}
-                                    <li class="line-clamp-2 break-words"><span class="font-semibold text-slate-700">{{ place.location }}:</span> "{{ place.snippet }}"</li>
+                                    <li class="break-words py-1">
+                                        <div class="font-semibold text-slate-700">{{ place.location }}</div>
+                                        <div class="line-clamp-2">{{ excerpt(place) }}</div>
+                                        {{ copy_button(place) }}
+                                    </li>
                                     {% endfor %}
                                 </ul>
                                 {% if item.count > item.places | length %}
@@ -201,11 +210,10 @@
             </table>
         </div>
         {% else %}
-        <div class="p-10 text-center">
-            <div class="w-12 h-12 mx-auto rounded-full bg-emerald-100 text-emerald-700 font-bold text-xl flex items-center justify-center mb-2">✓</div>
-            <h4 class="font-bold text-emerald-800">Dokumen Anda Memenuhi Standar Pedoman IBI KKG!</h4>
-            <p class="text-xs text-slate-500 mt-1">Tidak ditemukan pelanggaran tata letak, font, spasi, typo KBBI, maupun istilah asing non-italic.</p>
-        </div>
+        <p class="p-8 text-center text-sm text-slate-600">
+            Tidak ada temuan pada hal yang diperiksa. Sebelum mencetak, lihat juga
+            <a href="#belum-diperiksa" class="font-semibold text-ibikkg-700 underline">yang tidak diperiksa sistem</a>.
+        </p>
         {% endif %}
     </div>
 </div>

@@ -94,6 +94,7 @@
             </div>
             {% endif %}
         </section>
+        <div id="copy-status" role="status" class="sr-only"></div>
     </div>
 </div>
 {% endblock %}
@@ -123,6 +124,41 @@ window.addEventListener('load', () => {
     if (!nav || nav.type === 'navigate') revealResult();
 });
 {% endif %}
+
+// Salin potongan teks untuk kotak Ctrl+F di Word. navigator.clipboard hanya ada di HTTPS/localhost,
+// jadi situs yang memakai HTTP biasa memerlukan cara lama.
+async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* coba cara lama */ }
+    }
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(box);
+    box.focus({ preventScroll: true });
+    box.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { /* ditangani pemanggil */ }
+    box.remove();
+    return ok;
+}
+document.body.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy-text]');
+    if (!btn) return;
+    const ok = await copyText(btn.dataset.copyText);
+    btn.focus({ preventScroll: true });
+    btn.textContent = ok ? 'Tersalin' : 'Gagal menyalin';
+    document.getElementById('copy-status').textContent = ok
+        ? 'Teks tersalin. Tempel di kotak Ctrl+F di Word.'
+        : 'Teks gagal disalin. Salin kutipannya secara manual.';
+    clearTimeout(btn.copyTimer);
+    btn.copyTimer = setTimeout(() => { btn.textContent = 'Salin untuk Ctrl+F'; }, 2500);
+});
+// Laporan cetak harus ikut memuat daftar yang tidak diperiksa
+window.addEventListener('beforeprint', () => {
+    const list = document.getElementById('belum-diperiksa');
+    if (list) list.open = true;
+});
 
 function filterIssues(cat) {
     document.querySelectorAll('.issue-row').forEach(row => {

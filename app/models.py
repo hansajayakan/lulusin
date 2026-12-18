@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timezone
 from sqlalchemy import false, true
 from sqlalchemy import (
@@ -98,6 +99,24 @@ class DocumentCheck(Base):
         cascade="all, delete-orphan",
         order_by="CheckIssue.id",
     )
+
+    @property
+    def body_detected(self) -> bool:
+        """False bila judul bab tidak ditemukan, sehingga ukuran font dan spasi isi tidak diperiksa."""
+        return not self.summary_json or json.loads(self.summary_json).get("body_detected", True)
+
+    @property
+    def print_status(self) -> str:
+        """
+        'belum'  : ada temuan format (tata letak, font, spasi)
+        'tinjau' : tanpa temuan format, tetapi ada temuan bahasa atau bagian yang tidak bisa diperiksa
+        'lolos'  : tidak ada temuan pada hal yang diperiksa
+        """
+        if self.layout_issues or self.font_spacing_issues:
+            return "belum"
+        if self.typo_issues or self.italic_issues or not self.body_detected:
+            return "tinjau"
+        return "lolos"
 
 
 class CheckIssue(Base):
