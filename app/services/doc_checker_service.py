@@ -48,6 +48,10 @@ PROPER_NOUNS_EXEMPT: Set[str] = {
 #   - "cut" di KBBI = gelar bangsawan Aceh; "art"/"base" bukan serapan bermakna TI
 FOREIGN_DESPITE_KBBI: Set[str] = {"email", "e-mail", "cut", "art", "base"}
 
+# Kata Inggris yang juga lazim sebagai nama orang ("White, 2019"), sehingga hanya ditandai bila
+# diikuti istilah asing lain ("black box", "white box")
+FOREIGN_ONLY_IN_PHRASE: Set[str] = {"black", "white", "gray", "grey"}
+
 # Kata penghubung bahasa Inggris yang ikut digabung bila berada di tengah frasa asing
 ENGLISH_CONNECTORS: Set[str] = {"of", "and", "in", "for", "to", "on", "with", "by", "the", "a", "an"}
 
@@ -241,6 +245,7 @@ class DocumentQualityCheckerService:
         # sudah baku TIDAK dituntut cetak miring dan tidak dianggap typo.
         self.kbbi_lemmas: Set[str] = set()
         self.foreign_terms: Set[str] = set()
+        self.product_names_re: Optional[re.Pattern] = None
         self._loaded = False
 
     def load_dictionaries(self, force: bool = False) -> None:
@@ -269,6 +274,14 @@ class DocumentQualityCheckerService:
                 self.foreign_terms = {
                     line.strip().lower() for line in f if line.strip()
                 }
+        if settings.PRODUCT_NAMES_PATH.exists():
+            with open(settings.PRODUCT_NAMES_PATH, "r", encoding="utf-8") as f:
+                names = [line.strip() for line in f if line.strip() and not line.startswith("#")]
+            # Nama terpanjang lebih dulu: "Google Cloud Platform" sebelum "Google Cloud"
+            names.sort(key=len, reverse=True)
+            if names:
+                options = "|".join(r"\s+".join(re.escape(w) for w in n.split()) for n in names)
+                self.product_names_re = re.compile(rf"(?<!\w)(?:{options})(?!\w)", re.IGNORECASE)
         self._loaded = True
 
     def _get_doc_default_font(self, doc: Document) -> Tuple[Optional[str], Optional[float]]:
@@ -577,7 +590,7 @@ class DocumentQualityCheckerService:
         menjadi bagian frasa asing tersebut.
         """
         tok_low = tok.lower()
-        return (
+        return tok_low in FOREIGN_ONLY_IN_PHRASE or (
             len(tok_low) >= 2
             and tok_low in self.foreign_terms
             and tok_low not in PROPER_NOUNS_EXEMPT
@@ -664,6 +677,11 @@ class DocumentQualityCheckerService:
             full_text, italic_flags = self._build_char_italic_map(paragraph)
             if not full_text:
                 return
+            # Nama produk diperlakukan seperti teks yang sudah miring: tidak ditandai dan memutus frasa
+            if self.product_names_re:
+                for name in self.product_names_re.finditer(full_text):
+                    if name.group(0)[0].isupper():
+                        italic_flags[name.start():name.end()] = [True] * (name.end() - name.start())
 
             # Ambil seluruh token kata beserta posisi span-nya
             matches = list(re.finditer(r"\b[A-Za-z][A-Za-z-]*\b", full_text))
@@ -690,7 +708,9 @@ class DocumentQualityCheckerService:
                     return self._is_foreign_candidate(nm.group(0))
 
                 starts_phrase = self._is_foreign_candidate(tok) or (
-                    self._is_weak_foreign(tok) and tok[:1].isupper() and _next_is_strong(idx + 1, m.end())
+                    self._is_weak_foreign(tok)
+                    and (tok[:1].isupper() or tok.lower() in FOREIGN_ONLY_IN_PHRASE)
+                    and _next_is_strong(idx + 1, m.end())
                 )
                 if not is_tok_italic and starts_phrase:
                     # Gabungkan istilah asing yang berurutan (misal: "Software Development Life Cycle")

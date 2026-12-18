@@ -1,0 +1,97 @@
+# Nama produk, layanan, dan merek yang memuat kata asing umum. Nama tidak wajib dicetak miring
+# (Pedoman Skripsi TI hal. 14: "Seluruh istilah asing, kecuali nama").
+# Satu nama per baris. Hanya dikenali bila ditulis dengan huruf awal kapital di dokumen.
+Adobe Creative Cloud
+Adobe Premiere Pro
+Amazon Web Services
+Android Package Kit
+Android Studio
+Apache HTTP Server
+Apache Web Server
+Apple App Store
+App Store
+AWS Cloud
+Azure Cloud
+Azure DevOps
+Balsamiq Wireframes
+Chart.js
+Cisco Packet Tracer
+Cloud Firestore
+Firebase Authentication
+Firebase Cloud Messaging
+Firebase Hosting
+Firebase Realtime Database
+GitHub Actions
+GitHub Copilot
+GitHub Desktop
+GitHub Pages
+Google Analytics
+Google Chrome
+Google Classroom
+Google Cloud
+Google Cloud Platform
+Google Cloud Storage
+Google Data Studio
+Google Docs
+Google Drive
+Google Form
+Google Forms
+Google Looker Studio
+Google Maps
+Google Meet
+Google Play Store
+Google Scholar
+Google Search
+Google Search Console
+Google Sheet
+Google Sheets
+Google Slides
+IBM Cloud
+Internet Information Services
+Jupyter Notebook
+Looker Studio
+Material Design
+Microsoft Access
+Microsoft Azure
+Microsoft Edge
+Microsoft Excel
+Microsoft Forms
+Microsoft Office
+Microsoft Power Automate
+Microsoft Power BI
+Microsoft SQL Server
+Microsoft Teams
+Microsoft Visual Studio
+Microsoft Visual Studio Code
+Microsoft Word
+Mobile Legends
+MongoDB Compass
+MySQL Workbench
+Oracle Cloud
+Oracle Database
+Orange Data Mining
+Play Store
+Power Apps
+Power Automate
+Power BI
+Power BI Desktop
+Power BI Service
+Power Pivot
+Power Query
+Power Query Editor
+React Native
+RapidMiner Studio
+SAP Business One
+Scikit-learn
+Spring Boot
+Spring Framework
+SQL Server Management Studio
+Star UML
+Sublime Text
+Tableau Desktop
+Tableau Public
+Visual Basic
+Visual Studio
+Visual Studio Code
+Windows Server
+Zahir Accounting

@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     KBBI_LEMMA_PATH: Path = BASE_DIR / "data" / "kbbi_lemma.txt"
     KBBI_COMMON_PATH: Path = BASE_DIR / "data" / "kbbi_common_words.txt"
     FOREIGN_TERMS_PATH: Path = BASE_DIR / "data" / "foreign_terms.txt"
+    PRODUCT_NAMES_PATH: Path = BASE_DIR / "data" / "product_names.txt"
 
     @field_validator("APP_NAME")
     @classmethod

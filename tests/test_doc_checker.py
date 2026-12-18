@@ -76,3 +76,44 @@ def test_kata_serapan_di_dalam_frasa_asing_ikut_ditandai():
 def test_kata_baku_kbbi_tidak_dianggap_tidak_baku():
     found, _ = flagged(["Kondisi ini menimbulkan kerugian moril maupun materiil dan perbedaan yang mencolok bagi mahasiswa."], category="Typo KBBI")
     assert found == [], found
+
+
+def istilah_asing(teks):
+    _, rep = flagged([teks])
+    return [i["found_value"].split("'")[1] for i in rep["issues"] if i["category"] == "Istilah Asing"]
+
+
+@pytest.mark.parametrize("nama", [
+    "Visual Studio Code", "Google Cloud Platform", "Power Query", "Amazon Web Services", "Orange Data Mining",
+    "Microsoft SQL Server", "Google Analytics",
+])
+def test_nama_produk_tidak_wajib_italic(nama):
+    assert istilah_asing(f"Penulis memakai {nama} untuk mengolah data.") == []
+
+
+def test_kata_umum_di_luar_nama_produk_tetap_ditandai():
+    assert istilah_asing("Penulis memakai Visual Studio Code untuk menulis code program.") == ["code"]
+    assert istilah_asing("Hasil power query disimpan.") == ["query"]  # huruf kecil: bukan nama
+    assert istilah_asing("Penulis memakai Power Query database kampus.") == ["database"]
+
+
+@pytest.mark.parametrize("teks,istilah", [
+    ("Pengujian memakai Black Box Testing pada aplikasi.", "Black Box"),
+    ("Pengujian memakai metode white box pada aplikasi.", "white box"),
+    ("Data dibersihkan pada tahap preprocessing lebih dulu.", "preprocessing"),
+    ("Aplikasi ini dipakai oleh customer setiap hari.", "customer"),
+])
+def test_istilah_asing_yang_dulu_terlewat(teks, istilah):
+    assert istilah_asing(teks) == [istilah]
+
+
+def test_kata_kbbi_dan_nama_orang_tidak_ikut_ditandai():
+    assert istilah_asing("Menurut White dan Black, testing serta survei dilakukan oleh tester.") == []
+
+
+def test_daftar_istilah_asing_tidak_memuat_kata_kbbi_baru():
+    """Istilah yang juga ada di KBBI hanya boleh ditandai bila sengaja dikecualikan."""
+    from app.services.doc_checker_service import FOREIGN_DESPITE_KBBI
+    svc.load_dictionaries()
+    ditandai = {w for w in svc.foreign_terms if svc._is_foreign_candidate(w)}
+    assert ditandai & svc.kbbi_lemmas <= FOREIGN_DESPITE_KBBI

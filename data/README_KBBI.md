@@ -10,5 +10,7 @@
 - `foreign_terms.txt` — kamus istilah asing. Istilah yang juga ada di KBBI otomatis
   dianggap serapan, kecuali yang tercantum di `FOREIGN_DESPITE_KBBI`
   (`app/services/doc_checker_service.py`), misalnya *email* (di KBBI berarti enamel).
+- `product_names.txt` — nama produk yang memuat kata asing umum (mis. Visual Studio Code).
+  Tidak dituntut cetak miring karena pedoman mengecualikan nama.
 
 Untuk menambah pengecualian, cukup edit berkas teks di atas (satu kata per baris).
