@@ -97,6 +97,32 @@ class IssueItem:
     context_snippet: str = ""
 
 
+# Batas baris/lokasi yang ditampilkan per temuan gabungan. Jumlah seluruhnya selalu ikut ditulis.
+MAX_LOCATIONS_SHOWN = 25
+
+
+def group_issues(issues: List[Dict[str, Any]], max_locations: int = MAX_LOCATIONS_SHOWN) -> List[Dict[str, Any]]:
+    """
+    Menggabungkan temuan Font & Spasi yang sama persis (nilai, standar, dan saran sama) menjadi satu
+    baris tampilan. Temuan kategori lain tetap satu baris per temuan. Data asli tidak diubah.
+    """
+    rows: List[Dict[str, Any]] = []
+    by_key: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
+    for item in issues:
+        place = {"location": item["location"], "snippet": item.get("context_snippet") or ""}
+        key = (item["found_value"], item["expected_standard"], item["suggestion"])
+        row = by_key.get(key) if item["category"] == "Font & Spasi" else None
+        if row is None:
+            row = {**item, "count": 0, "places": []}
+            rows.append(row)
+            if item["category"] == "Font & Spasi":
+                by_key[key] = row
+        row["count"] += 1
+        if len(row["places"]) < max_locations:
+            row["places"].append(place)
+    return rows
+
+
 class DocumentQualityCheckerService:
     def __init__(self):
         self.nonstandard_map: Dict[str, str] = {}
@@ -595,6 +621,8 @@ class DocumentQualityCheckerService:
                 top_ok = bottom_ok = binding_top or binding_bottom
                 std_left, std_right = std["left"], std["right"]
                 std_top = std_bottom = f"{std_fmt.margin_left_cm}/{std_fmt.margin_right_cm}"
+                std_vertical = [std_fmt.margin_left_cm, std_fmt.margin_right_cm]
+                sec_std = {"left": [std_left], "right": [std_right], "top": std_vertical, "bottom": std_vertical}
             else:
                 left_ok = within_tolerance(left_cm, std_fmt.margin_left_cm, tol)
                 right_ok = within_tolerance(right_cm, std_fmt.margin_right_cm, tol)
@@ -602,6 +630,7 @@ class DocumentQualityCheckerService:
                 bottom_ok = within_tolerance(bottom_cm, std_fmt.margin_bottom_cm, tol)
                 std_left, std_right = std_fmt.margin_left_cm, std_fmt.margin_right_cm
                 std_top, std_bottom = std_fmt.margin_top_cm, std_fmt.margin_bottom_cm
+                sec_std = {"left": [std_left], "right": [std_right], "top": [std_top], "bottom": [std_bottom]}
 
             section_summaries.append({
                 "section": s_idx,
@@ -611,6 +640,8 @@ class DocumentQualityCheckerService:
                 "right_cm": right_cm, "right_ok": right_ok,
                 "top_cm": top_cm, "top_ok": top_ok,
                 "bottom_cm": bottom_cm, "bottom_ok": bottom_ok,
+                "landscape": landscape,
+                "std": sec_std,
             })
 
             if not paper_ok:
@@ -653,9 +684,6 @@ class DocumentQualityCheckerService:
         in_english_abstract = False
         body_started = False
         preface_started = False
-
-        font_issue_count = 0
-        spacing_issue_count = 0
 
         for p_idx, para in enumerate(doc.paragraphs, start=1):
             text = para.text.strip()
@@ -717,8 +745,7 @@ class DocumentQualityCheckerService:
                     if body_started:
                         para_bad_sizes.add(fsize)
 
-            if para_bad_fonts and font_issue_count < 35:
-                font_issue_count += 1
+            if para_bad_fonts:
                 issues.append(IssueItem(
                     category="Font & Spasi",
                     severity="warning",
@@ -729,8 +756,7 @@ class DocumentQualityCheckerService:
                     context_snippet=snippet,
                 ))
 
-            if para_bad_sizes and font_issue_count < 35:
-                font_issue_count += 1
+            if para_bad_sizes:
                 sizes_str = ", ".join(f"{s:g} pt" for s in sorted(para_bad_sizes))
                 issues.append(IssueItem(
                     category="Font & Spasi",
@@ -746,8 +772,7 @@ class DocumentQualityCheckerService:
             if body_started and not is_heading and len(words_in_para) >= 18:
                 sp = self._resolve_line_spacing(para, doc)
                 is_quote = text.startswith('"') or text.startswith("“")
-                if sp is not None and not is_quote and not (std_fmt.line_spacing - 0.15 <= sp <= std_fmt.line_spacing + 0.15) and spacing_issue_count < 25:
-                    spacing_issue_count += 1
+                if sp is not None and not is_quote and not (std_fmt.line_spacing - 0.15 <= sp <= std_fmt.line_spacing + 0.15):
                     issues.append(IssueItem(
                         category="Font & Spasi",
                         severity="warning",
@@ -823,6 +848,16 @@ class DocumentQualityCheckerService:
             "compliance_score": compliance_score,
             "default_font": f"{default_font_name or 'N/A'} ({default_font_size or 'N/A'} pt)",
             "sections": section_summaries,
+            # Disimpan bersama hasil agar laporan lama tetap benar walau Admin mengubah profil kemudian
+            "standard": {
+                "paper_width_cm": settings.PAPER_A4_WIDTH_CM,
+                "paper_height_cm": settings.PAPER_A4_HEIGHT_CM,
+                "margin_left_cm": std_fmt.margin_left_cm,
+                "margin_right_cm": std_fmt.margin_right_cm,
+                "margin_top_cm": std_fmt.margin_top_cm,
+                "margin_bottom_cm": std_fmt.margin_bottom_cm,
+                "tolerance_cm": tol,
+            },
             "issues": [asdict(i) for i in issues],
         }
 

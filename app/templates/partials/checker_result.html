@@ -1,17 +1,26 @@
+{% macro margin_head(label, key) %}{{ label }}{% if report.standard %} (Std: {{ report.standard[key] | angka }} cm){% endif %}{% endmacro %}
+{% macro margin_cell(sec, side) %}
+<td class="px-3 py-2 {{ 'text-emerald-700' if sec[side ~ '_ok'] else 'text-red-600 font-bold' }}">
+    {{ sec[side ~ '_cm'] | angka }} cm {{ '✓' if sec[side ~ '_ok'] else '✗' }}
+    {% if sec.landscape and sec.std %}
+    <div class="text-[11px] font-normal text-slate-500">Std lanskap: {{ sec.std[side] | map('angka') | unique | join(' atau ') }} cm</div>
+    {% endif %}
+</td>
+{% endmacro %}
 <div class="space-y-6">
     <!-- Header Ringkasan Skor -->
     <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-100">
-            <div>
-                <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-ibikkg-100 text-ibikkg-900 mb-1">
+            <div class="min-w-0">
+                <span class="inline-block px-2.5 py-0.5 rounded-xl text-[11px] font-bold uppercase bg-ibikkg-100 text-ibikkg-900 mb-1">
                     {{ 'Laporan Magang' if report.doc_type == 'magang' else 'Skripsi' }} &bull; Standar: {{ report.profile_name or 'IBI KKG' }}
                 </span>
-                <h2 class="text-lg font-bold text-slate-900">{{ report.filename }}</h2>
+                <h2 tabindex="-1" data-result-focus class="text-lg font-bold text-slate-900 break-words focus:outline-none"><span class="sr-only">Hasil pemeriksaan: </span>{{ report.filename }}</h2>
                 <p class="text-xs text-slate-500 mt-0.5">
                     {{ report.total_paragraphs }} paragraf • {{ report.total_words }} kata • Font Default Dokumen: {{ report.default_font }}
                 </p>
             </div>
-            <div class="flex items-center gap-4">
+            <div class="flex items-center gap-4 shrink-0">
                 <div class="text-right">
                     <div class="text-xs text-slate-500 font-medium">Skor Kepatuhan</div>
                     <div class="text-3xl font-extrabold {{ 'text-emerald-600' if report.compliance_score >= 85 else ('text-amber-600' if report.compliance_score >= 65 else 'text-red-600') }}">
@@ -30,6 +39,14 @@
                 </div>
             </div>
         </div>
+
+        {% with prodi_notice = report.prodi_notice %}{% include "partials/checker_prodi_notice.html" %}{% endwith %}
+        {% if report.maybe_truncated %}
+        <p class="mt-2 p-3 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-900">
+            <strong class="font-semibold">Daftar font dan spasi mungkin belum lengkap.</strong>
+            Hasil ini dibuat oleh versi lama yang membatasi jumlah temuan. Pindai ulang dokumen untuk melihat semuanya.
+        </p>
+        {% endif %}
 
         <!-- Kartu Breakdown Kategori -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
@@ -63,18 +80,18 @@
         {% if report.sections %}
         <div class="mt-5">
             <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">
-                Inspeksi Dimensi Fisik Halaman (Konversi XML Twips/EMU &rarr; cm, Toleransi &plusmn;0,05 cm)
+                Inspeksi Dimensi Fisik Halaman (Konversi XML Twips/EMU &rarr; cm, {% if report.standard %}Toleransi &plusmn;{{ report.standard.tolerance_cm | angka }} cm{% else %}standar saat itu tidak tersimpan{% endif %})
             </h3>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
                     <thead class="bg-slate-100 text-slate-700">
                         <tr>
                             <th class="px-3 py-2 text-left">Section</th>
-                            <th class="px-3 py-2 text-left">Ukuran Kertas (Std: 21 &times; 29,7 cm)</th>
-                            <th class="px-3 py-2 text-left">Kiri (Std: 3,0 cm)</th>
-                            <th class="px-3 py-2 text-left">Kanan (Std: 2,5 cm)</th>
-                            <th class="px-3 py-2 text-left">Atas (Std: 2,5 cm)</th>
-                            <th class="px-3 py-2 text-left">Bawah (Std: 2,5 cm)</th>
+                            <th class="px-3 py-2 text-left">Ukuran Kertas (Std: {% if report.standard %}{{ report.standard.paper_width_cm | angka }} &times; {{ report.standard.paper_height_cm | angka }} cm{% else %}A4{% endif %})</th>
+                            <th class="px-3 py-2 text-left">{{ margin_head('Kiri', 'margin_left_cm') }}</th>
+                            <th class="px-3 py-2 text-left">{{ margin_head('Kanan', 'margin_right_cm') }}</th>
+                            <th class="px-3 py-2 text-left">{{ margin_head('Atas', 'margin_top_cm') }}</th>
+                            <th class="px-3 py-2 text-left">{{ margin_head('Bawah', 'margin_bottom_cm') }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -83,13 +100,13 @@
                             <td class="px-3 py-2 font-semibold">Section {{ sec.section }}</td>
                             <td class="px-3 py-2">
                                 <span class="{{ 'text-emerald-700 font-semibold' if sec.paper_ok else 'text-red-600 font-bold' }}">
-                                    {{ sec.paper }} {{ '✓' if sec.paper_ok else '✗' }}
+                                    {{ sec.paper | replace('.', ',') }} {{ '✓' if sec.paper_ok else '✗' }}
                                 </span>
                             </td>
-                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.left_ok else 'text-red-600 font-bold' }}">{{ sec.left_cm }} cm {{ '✓' if sec.left_ok else '✗' }}</td>
-                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.right_ok else 'text-red-600 font-bold' }}">{{ sec.right_cm }} cm {{ '✓' if sec.right_ok else '✗' }}</td>
-                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.top_ok else 'text-red-600 font-bold' }}">{{ sec.top_cm }} cm {{ '✓' if sec.top_ok else '✗' }}</td>
-                            <td class="px-3 py-2 {{ 'text-emerald-700' if sec.bottom_ok else 'text-red-600 font-bold' }}">{{ sec.bottom_cm }} cm {{ '✓' if sec.bottom_ok else '✗' }}</td>
+                            {{ margin_cell(sec, 'left') }}
+                            {{ margin_cell(sec, 'right') }}
+                            {{ margin_cell(sec, 'top') }}
+                            {{ margin_cell(sec, 'bottom') }}
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -105,6 +122,9 @@
             <div>
                 <h3 class="font-bold text-slate-900 text-base">Tabel Catatan Revisi Otomatis ({{ report.total_issues }} Temuan)</h3>
                 <p class="text-xs text-slate-500">Perbaiki seluruh temuan berikut sebelum mencetak dokumen untuk bimbingan atau pengumpulan.</p>
+                {% if report.rows | length < report.total_issues %}
+                <p class="mt-1 text-xs text-slate-600">Menampilkan {{ report.rows | length }} baris dari {{ report.total_issues }} temuan. Temuan font dan spasi yang sama digabung dalam satu baris.</p>
+                {% endif %}
             </div>
             <div class="flex flex-wrap gap-1.5 text-xs no-print">
                 <button type="button" onclick="filterIssues('ALL')" class="issue-filter-btn px-3 py-1 rounded-full bg-ibikkg-900 text-white font-semibold">Semua</button>
@@ -115,7 +135,7 @@
             </div>
         </div>
 
-        {% if report.issues %}
+        {% if report.rows %}
         <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
                 <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
@@ -129,7 +149,7 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
-                    {% for item in report.issues %}
+                    {% for item in report.rows %}
                     <tr class="issue-row hover:bg-slate-50/70" data-category="{{ item.category }}">
                         <td class="px-4 py-3 font-medium text-slate-500">{{ loop.index }}</td>
                         <td class="px-4 py-3">
@@ -140,16 +160,42 @@
                                 {{ item.category }}
                             </span>
                         </td>
-                        <td class="px-4 py-3 font-semibold text-slate-700">{{ item.location }}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-700">
+                            {% if item.count > 1 %}
+                            {{ item.count }} paragraf
+                            <div class="mt-1 text-[11px] font-normal text-slate-500">
+                                No. {{ item.places[:5] | map(attribute='location') | map('replace', 'Paragraf ', '') | join(', ') }}{% if item.count > 5 %}, dan {{ item.count - 5 }} lainnya{% endif %}
+                            </div>
+                            {% else %}
+                            {{ item.location }}
+                            {% endif %}
+                        </td>
                         <td class="px-4 py-3">
                             <div class="font-semibold text-red-700">{{ item.found_value }}</div>
-                            {% if item.context_snippet %}
+                            {% if item.count == 1 and item.context_snippet %}
                             <div class="mt-1 text-[11px] text-slate-400 italic line-clamp-2">"{{ item.context_snippet }}"</div>
                             {% endif %}
                         </td>
                         <td class="px-4 py-3 text-emerald-700 font-medium">{{ item.expected_standard }}</td>
                         <td class="px-4 py-3 text-slate-700">{{ item.suggestion }}</td>
                     </tr>
+                    {% if item.count > 1 %}
+                    <tr class="issue-row no-print" data-category="{{ item.category }}">
+                        <td colspan="6" class="px-4 pb-3">
+                            <details class="issue-places text-xs text-slate-600">
+                                <summary class="inline-block cursor-pointer py-1 font-semibold text-ibikkg-700 hover:underline">Lihat paragraf yang terkena</summary>
+                                <ul class="mt-1 space-y-1.5">
+                                    {% for place in item.places %}
+                                    <li class="line-clamp-2 break-words"><span class="font-semibold text-slate-700">{{ place.location }}:</span> "{{ place.snippet }}"</li>
+                                    {% endfor %}
+                                </ul>
+                                {% if item.count > item.places | length %}
+                                <p class="mt-2 font-semibold text-slate-700">Menampilkan {{ item.places | length }} dari {{ item.count }} paragraf. Daftar lengkap ada di tombol Unduh CSV.</p>
+                                {% endif %}
+                            </details>
+                        </td>
+                    </tr>
+                    {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -164,7 +210,7 @@
     </div>
 </div>
 
-{% if history is defined and history %}
+{% if oob_history %}
 <div id="checker-history" hx-swap-oob="true">
     {% include "partials/checker_history.html" %}
 </div>

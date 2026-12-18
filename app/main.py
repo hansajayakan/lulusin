@@ -108,7 +108,7 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    if request.url.path.startswith("/api/") or request.url.path in ("/dashboard", "/chatbot", "/checker") or request.url.path.startswith("/admin"):
+    if request.url.path.startswith(("/api/", "/checker/")) or request.url.path in ("/dashboard", "/chatbot", "/checker") or request.url.path.startswith("/admin"):
         response.headers.setdefault("Cache-Control", "no-store")
     return response
 

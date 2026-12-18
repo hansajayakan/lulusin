@@ -92,7 +92,12 @@ class DocumentCheck(Base):
     checked_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     user = relationship("User", back_populates="document_checks")
-    issues = relationship("CheckIssue", back_populates="document_check", cascade="all, delete-orphan")
+    issues = relationship(
+        "CheckIssue",
+        back_populates="document_check",
+        cascade="all, delete-orphan",
+        order_by="CheckIssue.id",
+    )
 
 
 class CheckIssue(Base):

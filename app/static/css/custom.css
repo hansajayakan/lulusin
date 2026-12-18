@@ -117,3 +117,22 @@
     background-color: #f8fafc;
     font-weight: 700;
 }
+
+/* Hasil checker: beri jarak dari navigasi yang menempel di atas (di HP ada baris menu tambahan) */
+.checker-result-area {
+    scroll-margin-top: 7.5rem;
+}
+
+@media (min-width: 768px) {
+    .checker-result-area {
+        scroll-margin-top: 5.5rem;
+    }
+}
+
+/* Daftar paragraf tetap terbaca di HP walau tabelnya digeser ke samping */
+.issue-places {
+    position: sticky;
+    left: 1rem;
+    width: calc(100vw - 4.5rem);
+    max-width: 42rem;
+}

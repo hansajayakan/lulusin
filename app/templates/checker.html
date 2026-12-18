@@ -5,7 +5,7 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Panel Unggah & Riwayat -->
-        <aside class="lg:col-span-4 space-y-5 no-print">
+        <aside class="lg:col-span-4 min-w-0 space-y-5 no-print">
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <h1 class="font-bold text-slate-900 text-lg">Document Quality Checker</h1>
                 <p class="text-xs text-slate-500 mt-1">
@@ -25,7 +25,7 @@
                             <label class="cursor-pointer">
                                 <input type="radio" name="doc_type" value="skripsi" checked class="peer sr-only" />
                                 <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-ibikkg-800 peer-checked:bg-ibikkg-100/60 text-center text-xs font-semibold transition">
-                                    Skripsi (Prodi TI)
+                                    Skripsi
                                 </div>
                             </label>
                             <label class="cursor-pointer">
@@ -46,6 +46,7 @@
                             <option value="{{ p.id }}" {{ 'selected' if selected_profile and p.id == selected_profile.id }}>{{ p.name }}</option>
                             {% endfor %}
                         </select>
+                        <div id="standard-notice" role="status">{% include "partials/checker_prodi_notice.html" %}</div>
                     </div>
 
                     <div>
@@ -68,7 +69,7 @@
             </div>
 
             <!-- Riwayat Pemeriksaan -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5" hx-sync="this:replace">
                 <h2 class="font-bold text-slate-800 text-sm mb-3">Riwayat Pemeriksaan Anda</h2>
                 <div id="checker-history">
                 {% include "partials/checker_history.html" %}
@@ -77,16 +78,21 @@
         </aside>
 
         <!-- Area Hasil HTMX -->
-        <section id="checker-result-area" class="lg:col-span-8">
+        <section id="checker-result-area" class="lg:col-span-8 min-w-0 checker-result-area"
+                 aria-label="Hasil pemeriksaan" hx-history="false">
+            {% if report %}
+            {% include "partials/checker_result.html" %}
+            {% else %}
             <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
                 <div class="w-14 h-14 mx-auto rounded-2xl bg-ibikkg-100 text-ibikkg-900 font-bold text-xl flex items-center justify-center mb-3">
                     DOCX
                 </div>
                 <h2 class="font-bold text-slate-800 text-base">Belum Ada Hasil Pemindaian</h2>
                 <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                    Pilih jenis dokumen (Skripsi TI atau Laporan Magang) lalu unggah berkas <code>.docx</code> di panel kiri untuk menampilkan hasil analisis XML dan Tabel Catatan Revisi Otomatis.
+                    Pilih jenis dokumen (Skripsi atau Laporan Magang) lalu unggah berkas <code>.docx</code> di panel kiri untuk menampilkan hasil analisis XML dan Tabel Catatan Revisi Otomatis.
                 </p>
             </div>
+            {% endif %}
         </section>
     </div>
 </div>
@@ -94,6 +100,30 @@
 
 {% block scripts %}
 <script>
+// Tombol Kembali/Maju memuat ulang halaman dari server. Isi dokumen mahasiswa tidak disimpan di
+// localStorage (lihat hx-history="false"), dan sesi yang sudah habis tetap diarahkan ke login.
+htmx.config.refreshOnHistoryMiss = true;
+
+// Di HP area hasil berada jauh di bawah form: bawa layar dan fokus ke judul hasil atau pesan galat.
+function revealResult() {
+    const area = document.getElementById('checker-result-area');
+    const target = area.querySelector('[data-result-focus]');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    area.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+}
+document.body.addEventListener('htmx:afterSettle', (e) => {
+    if (e.detail.target && e.detail.target.id === 'checker-result-area') revealResult();
+});
+// Tautan langsung ke hasil (bukan refresh: posisi gulir saat refresh dipulihkan browser)
+{% if report %}
+window.addEventListener('load', () => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (!nav || nav.type === 'navigate') revealResult();
+});
+{% endif %}
+
 function filterIssues(cat) {
     document.querySelectorAll('.issue-row').forEach(row => {
         if (cat === 'ALL' || row.dataset.category === cat) {

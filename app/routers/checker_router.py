@@ -7,25 +7,28 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, StreamingResponse
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.auth import require_user
-from app.config import BASE_DIR, settings
+from app.config import settings
 from app.database import get_db
 from app.models import CheckIssue, DocumentCheck, FormatProfile, User
 from app.services import format_profile_service as fps
-from app.services.doc_checker_service import doc_checker_service
+from app.services.doc_checker_service import doc_checker_service, group_issues
+from app.templating import templates
 
 router = APIRouter(tags=["Automatic Document Quality Checker"])
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 MAX_UPLOAD_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
+MAX_DB_INT = 2**31 - 1  # id di luar rentang INTEGER membuat query gagal (500) alih-alih 404
+# Versi lama berhenti mencatat setelah sekian temuan (lihat _report_from_row)
+LEGACY_FONT_CAP, LEGACY_SPACING_CAP = 35, 25
 MAX_UNCOMPRESSED_BYTES = 250 * 1024 * 1024  # proteksi "zip bomb" (.docx adalah arsip ZIP)
 
 
 def _error_box(message_html: str) -> HTMLResponse:
     return HTMLResponse(
-        '<div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">'
+        '<div role="alert" tabindex="-1" data-result-focus '
+        'class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">'
         f"{message_html}</div>"
     )
 
@@ -54,33 +57,103 @@ def _csv_safe(value) -> str:
     return text
 
 
-@router.get("/checker", response_class=HTMLResponse)
-async def checker_page(
-    request: Request,
-    user: User = Depends(require_user),
-    db: Session = Depends(get_db),
-):
-    history = (
+def _recent_checks(db: Session, user: User) -> list[DocumentCheck]:
+    return (
         db.query(DocumentCheck)
         .filter(DocumentCheck.user_id == user.id)
         .order_by(DocumentCheck.checked_at.desc())
         .limit(10)
         .all()
     )
-    profiles = fps.active_profiles(db)
+
+
+def _get_own_check(db: Session, user: User, check_id: int) -> DocumentCheck:
+    """Hasil milik pengguna ini. Milik orang lain dijawab sama dengan yang tidak ada (404)."""
+    check_row = None
+    if 0 < check_id <= MAX_DB_INT:
+        check_row = (
+            db.query(DocumentCheck)
+            .filter(DocumentCheck.id == check_id, DocumentCheck.user_id == user.id)
+            .first()
+        )
+    if not check_row:
+        raise HTTPException(status_code=404, detail="Riwayat pemeriksaan tidak ditemukan.")
+    return check_row
+
+
+def _report_from_row(row: DocumentCheck) -> dict:
+    """Satu-satunya sumber data laporan, sehingga hasil baru, riwayat, dan refresh selalu sama."""
+    summary = json.loads(row.summary_json) if row.summary_json else {}
+    issues = [
+        {
+            "category": i.category,
+            "severity": i.severity,
+            "location": i.location,
+            "found_value": i.found_value,
+            "expected_standard": i.expected_standard,
+            "suggestion": i.suggestion,
+            "context_snippet": i.context_snippet or "",
+        }
+        for i in row.issues
+    ]
+    standard = summary.get("standard")  # kosong pada hasil dari versi lama
+    spacing = sum(1 for i in issues if i["found_value"].startswith("Spasi baris:"))
+    fonts = sum(1 for i in issues if i["category"] == "Font & Spasi") - spacing
+    return {
+        "filename": row.filename,
+        "doc_type": row.doc_type,
+        "profile_name": row.profile_name,
+        "total_paragraphs": row.total_paragraphs,
+        "total_words": row.total_words,
+        "total_issues": row.total_issues,
+        "layout_issues": row.layout_issues,
+        "font_spacing_issues": row.font_spacing_issues,
+        "typo_issues": row.typo_issues,
+        "italic_issues": row.italic_issues,
+        "compliance_score": row.compliance_score,
+        "default_font": summary.get("default_font", "N/A"),
+        "sections": summary.get("sections", []),
+        "standard": standard,
+        "prodi_notice": summary.get("prodi_notice"),
+        "maybe_truncated": not standard and (fonts >= LEGACY_FONT_CAP or spacing >= LEGACY_SPACING_CAP),
+        "rows": group_issues(issues),
+    }
+
+
+def _render_checker_page(request: Request, db: Session, user: User, check_row: DocumentCheck | None = None):
     selected = fps.profile_for_prodi(db, user.program_studi)
-    return templates.TemplateResponse(
-        request=request,
-        name="checker.html",
-        context={
-            "user": user,
-            "active_nav": "checker",
-            "app_name": settings.APP_NAME,
-            "history": history,
-            "profiles": profiles,
-            "selected_profile": selected,
-        },
-    )
+    context = {
+        "user": user,
+        "active_nav": "checker",
+        "app_name": settings.APP_NAME,
+        "history": _recent_checks(db, user),
+        "profiles": fps.active_profiles(db),
+        "selected_profile": selected,
+        "prodi_notice": fps.prodi_notice(db, selected, user.program_studi),
+    }
+    if check_row:
+        context |= {"check_id": check_row.id, "report": _report_from_row(check_row)}
+    return templates.TemplateResponse(request=request, name="checker.html", context=context)
+
+
+@router.get("/checker", response_class=HTMLResponse)
+async def checker_page(
+    request: Request,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    return _render_checker_page(request, db, user)
+
+
+@router.get("/checker/{check_id:int}", response_class=HTMLResponse)
+async def checker_result_page(
+    request: Request,
+    check_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Halaman penuh dengan hasil tertentu: dipakai saat refresh, bookmark, dan tombol Kembali."""
+    return _render_checker_page(request, db, user, _get_own_check(db, user, check_id))
 
 
 @router.get("/api/checker/profile/{profile_id}", response_class=HTMLResponse)
@@ -89,11 +162,12 @@ async def profile_summary(
     user: User = Depends(require_user), db: Session = Depends(get_db),
 ):
     """Ringkasan standar profil (dimuat HTMX saat mahasiswa mengganti pilihan jurusan)."""
-    prof = db.get(FormatProfile, profile_id)
+    prof = db.get(FormatProfile, profile_id) if 0 < profile_id <= MAX_DB_INT else None
     if not prof or not prof.is_active:
         raise HTTPException(status_code=404, detail="Profil standar tidak ditemukan.")
     return templates.TemplateResponse(
-        request=request, name="partials/checker_standard.html", context={"p": prof},
+        request=request, name="partials/checker_standard.html",
+        context={"p": prof, "oob_notice": True, "prodi_notice": fps.prodi_notice(db, prof, user.program_studi)},
     )
 
 
@@ -132,6 +206,14 @@ async def analyze_document(
     if container_error:
         return _error_box(f"<strong>Dokumen tidak valid:</strong> {html.escape(container_error)}")
 
+    if profile_id is not None:
+        chosen = db.get(FormatProfile, profile_id) if 0 < profile_id <= MAX_DB_INT else None
+        if not chosen or not chosen.is_active:
+            # Jangan diam-diam memakai standar lain dari yang dipilih
+            return _error_box(
+                "<strong>Standar format tidak tersedia lagi.</strong> Muat ulang halaman ini, "
+                "pilih standar lain, lalu pindai kembali."
+            )
     profile = fps.resolve_profile(db, profile_id, user.program_studi)
     standard = fps.to_standard(profile) if profile else fps.config_standard()
 
@@ -162,45 +244,43 @@ async def analyze_document(
         profile_id=profile.id if profile else None,
         profile_name=standard.name,
         summary_json=json.dumps(
-            {"default_font": report["default_font"], "sections": report["sections"]},
+            {
+                "default_font": report["default_font"],
+                "sections": report["sections"],
+                "standard": report["standard"],
+                "prodi_notice": fps.prodi_notice(db, profile, user.program_studi),
+            },
             ensure_ascii=False,
         ),
         checked_at=datetime.now(timezone.utc),
     )
+    # Ringkasan dan temuannya disimpan dalam satu transaksi agar tidak ada hasil setengah jadi
+    check_row.issues = [
+        CheckIssue(
+            category=item["category"],
+            severity=item["severity"],
+            location=item["location"],
+            found_value=item["found_value"],
+            expected_standard=item["expected_standard"],
+            suggestion=item["suggestion"],
+            context_snippet=item.get("context_snippet", ""),
+        )
+        for item in report["issues"]
+    ]
     db.add(check_row)
     db.commit()
     db.refresh(check_row)
 
-    for item in report["issues"]:
-        db.add(
-            CheckIssue(
-                check_id=check_row.id,
-                category=item["category"],
-                severity=item["severity"],
-                location=item["location"],
-                found_value=item["found_value"],
-                expected_standard=item["expected_standard"],
-                suggestion=item["suggestion"],
-                context_snippet=item.get("context_snippet", ""),
-            )
-        )
-    db.commit()
-
-    history = (
-        db.query(DocumentCheck)
-        .filter(DocumentCheck.user_id == user.id)
-        .order_by(DocumentCheck.checked_at.desc())
-        .limit(10)
-        .all()
-    )
     return templates.TemplateResponse(
         request=request,
         name="partials/checker_result.html",
         context={
             "check_id": check_row.id,
-            "report": report,
-            "history": history,
+            "report": _report_from_row(check_row),
+            "history": _recent_checks(db, user),
+            "oob_history": True,
         },
+        headers={"HX-Push-Url": f"/checker/{check_row.id}"},
     )
 
 
@@ -211,46 +291,12 @@ async def load_previous_check(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    check_row = (
-        db.query(DocumentCheck)
-        .filter(DocumentCheck.id == check_id, DocumentCheck.user_id == user.id)
-        .first()
-    )
-    if not check_row:
-        raise HTTPException(status_code=404, detail="Riwayat pemeriksaan tidak ditemukan.")
-
-    summary = json.loads(check_row.summary_json) if check_row.summary_json else {}
-    report = {
-        "filename": check_row.filename,
-        "doc_type": check_row.doc_type,
-        "profile_name": check_row.profile_name,
-        "total_paragraphs": check_row.total_paragraphs,
-        "total_words": check_row.total_words,
-        "total_issues": check_row.total_issues,
-        "layout_issues": check_row.layout_issues,
-        "font_spacing_issues": check_row.font_spacing_issues,
-        "typo_issues": check_row.typo_issues,
-        "italic_issues": check_row.italic_issues,
-        "compliance_score": check_row.compliance_score,
-        "default_font": summary.get("default_font", "N/A"),
-        "sections": summary.get("sections", []),
-        "issues": [
-            {
-                "category": i.category,
-                "severity": i.severity,
-                "location": i.location,
-                "found_value": i.found_value,
-                "expected_standard": i.expected_standard,
-                "suggestion": i.suggestion,
-                "context_snippet": i.context_snippet or "",
-            }
-            for i in check_row.issues
-        ],
-    }
+    check_row = _get_own_check(db, user, check_id)
     return templates.TemplateResponse(
         request=request,
         name="partials/checker_result.html",
-        context={"check_id": check_row.id, "report": report},
+        context={"check_id": check_row.id, "report": _report_from_row(check_row)},
+        headers={"HX-Push-Url": f"/checker/{check_row.id}"},
     )
 
 
@@ -260,13 +306,7 @@ async def export_check_csv(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    check_row = (
-        db.query(DocumentCheck)
-        .filter(DocumentCheck.id == check_id, DocumentCheck.user_id == user.id)
-        .first()
-    )
-    if not check_row:
-        raise HTTPException(status_code=404, detail="Riwayat pemeriksaan tidak ditemukan.")
+    check_row = _get_own_check(db, user, check_id)
 
     buf = io.StringIO()
     buf.write("\ufeff")  # BOM UTF-8 agar Excel menampilkan karakter Indonesia dengan benar

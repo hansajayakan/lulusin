@@ -27,5 +27,11 @@ def filesize(num: int | None) -> str:
     return "-"
 
 
+def angka(value) -> str:
+    """Angka ringkas dengan koma desimal: 3.0 -> '3', 2.54 -> '2,54'."""
+    return f"{value:g}".replace(".", ",") if isinstance(value, (int, float)) else str(value)
+
+
+templates.env.filters["angka"] = angka
 templates.env.filters["wib"] = wib
 templates.env.filters["filesize"] = filesize

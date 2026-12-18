@@ -1,7 +1,7 @@
                 {% if history %}
                 <div class="space-y-2">
                     {% for h in history %}
-                    <button type="button"
+                    <a href="/checker/{{ h.id }}"
                             hx-get="/api/checker/result/{{ h.id }}"
                             hx-target="#checker-result-area"
                             hx-swap="innerHTML"
@@ -13,7 +13,7 @@
                         <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ 'bg-emerald-100 text-emerald-700' if h.compliance_score >= 85 else 'bg-amber-100 text-amber-700' }}">
                             {{ h.compliance_score }}%
                         </span>
-                    </button>
+                    </a>
                     {% endfor %}
                 </div>
                 {% else %}

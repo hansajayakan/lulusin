@@ -104,6 +104,26 @@ def profile_for_prodi(db: Session, program_studi: str) -> Optional[FormatProfile
     return default_profile(db)
 
 
+def prodi_notice(db: Session, profile: Optional[FormatProfile], program_studi: str) -> Optional[str]:
+    """
+    Peringatan bila standar yang dipakai disusun untuk prodi lain. None bila cocok, atau bila
+    profilnya memang berlaku untuk semua prodi (program_studi kosong).
+    """
+    prodi = (program_studi or "").strip()
+    if profile is None or not (profile.program_studi or "").strip():
+        return None
+    if profile.program_studi.strip().lower() == prodi.lower():
+        return None
+    own = next((p for p in active_profiles(db)
+                if p.program_studi and p.program_studi.strip().lower() == prodi.lower()), None)
+    if own:
+        return (f"Standar ini disusun untuk {profile.program_studi}, sedangkan program studi Anda {prodi}. "
+                f"Standar untuk program studi Anda: {own.name}.")
+    return (f"Belum ada standar format khusus untuk {prodi}. Standar yang dipakai disusun untuk "
+            f"{profile.program_studi}, jadi hasilnya bisa berbeda dari ketentuan program studi Anda. "
+            "Pastikan ketentuannya kepada dosen pembimbing sebelum mencetak.")
+
+
 def resolve_profile(db: Session, profile_id: Optional[int], program_studi: str) -> Optional[FormatProfile]:
     if profile_id:
         p = db.get(FormatProfile, profile_id)
