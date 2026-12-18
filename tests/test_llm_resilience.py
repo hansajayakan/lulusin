@@ -107,3 +107,44 @@ def test_chat_dibatasi_per_pengguna(new_client, monkeypatch):
     outs = [c.post("/api/chat/send", data={"message": f"pertanyaan nomor {i} tentang skripsi"}).text for i in range(3)]
     assert "Terlalu banyak pesan" not in outs[0] and "Terlalu banyak pesan" not in outs[1]
     assert "Terlalu banyak pesan" in outs[2]
+
+
+# ------------------------------------------------- pencarian dengan embedding Gemini
+def _dense_service():
+    import json
+    chunks = [
+        {"id": "a", "db_id": 1, "category": "skripsi", "page": 14, "section": "Format", "source_doc": "Pedoman Skripsi Uji",
+         "content": "Margin kiri skripsi 3 cm dan margin kanan 2,5 cm sesuai aturan pengetikan.", "kind": "isi", "_emb": json.dumps([1.0, 0.0])},
+        {"id": "b", "db_id": 2, "category": "magang", "page": 5, "section": "Durasi", "source_doc": "Pedoman Magang Uji",
+         "content": "Praktik magang kerja dilakukan dalam durasi minimal 160 jam di perusahaan.", "kind": "isi", "_emb": json.dumps([0.0, 1.0])},
+    ]
+    svc = rag_mod.RAGService()
+    svc.apply_state((chunks, *svc._compute_tfidf(chunks), svc._dense_from_chunks(chunks)))
+    return svc
+
+
+def test_semua_metode_yang_dipanggil_ada():
+    """Mencegah terulangnya metode yang dipanggil tetapi hilang (mis. _embed_query_gemini di v3)."""
+    import ast
+    import inspect
+    tree = ast.parse(inspect.getsource(rag_mod))
+    called = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+              and isinstance(n.func.value, ast.Name) and n.func.value.id == "self"}
+    assert [m for m in called if not hasattr(rag_mod.RAGService, m)] == []
+
+
+def test_alur_gemini_lengkap(gemini):
+    svc = _dense_service()
+    FakeClient.responses = [_resp(200, {"embedding": {"values": [2.0, 0.0]}}), _resp(200, OK)]
+    r = asyncio.run(svc.answer("Berapa margin kiri skripsi?"))
+    assert r["answer"] == "Jawaban LLM" and r["provider"] == "gemini"
+    assert r["citations"][0]["page"] == 14 and r["top_similarity"] == 1.0
+
+
+@pytest.mark.parametrize("failure", [httpx.ConnectError("jaringan diblokir"), httpx.ReadTimeout("lambat")])
+def test_jaringan_memblokir_gemini_tetap_dijawab_lokal(gemini, monkeypatch, failure):
+    async def broken(self, *a, **k):
+        raise failure
+    monkeypatch.setattr(FakeClient, "post", broken)
+    r = asyncio.run(_dense_service().answer("Berapa margin kiri skripsi?"))
+    assert r["provider"] == "local-rag" and "3 cm" in r["answer"] and "Mode ringkas" in r["answer"]

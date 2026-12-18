@@ -1,0 +1,21 @@
+<div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-slate-700">
+    {% if chunk %}
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p class="text-xs font-semibold text-slate-800">{{ chunk.source_doc }}, Hal. {{ chunk.page_number }}</p>
+        <p class="text-xs text-slate-600">{{ 'Ringkasan isi pedoman' if curated else 'Kutipan teks pedoman' }}</p>
+    </div>
+    {% if archived %}
+    <p class="mt-2 text-xs text-amber-800">Pedoman ini sudah diarsipkan. Pastikan ketentuannya masih berlaku.</p>
+    {% endif %}
+    <p class="mt-2 max-h-60 overflow-y-auto chat-scroll whitespace-pre-line break-words text-sm leading-relaxed" tabindex="0"
+        role="region" aria-label="Isi sumber pedoman">{{ text }}</p>
+    {% if pdf_id %}
+    <a href="/pedoman/{{ pdf_id }}/pdf#page={{ chunk.page_number }}" target="_blank" rel="noopener"
+        class="mt-2 inline-flex min-h-6 items-center text-xs font-semibold text-ibikkg-700 hover:underline">Buka PDF di halaman {{ chunk.page_number }}</a>
+    {% elif not archived %}
+    <p class="mt-2 text-xs text-slate-600">Untuk versi lengkap, lihat halaman {{ chunk.page_number }} di buku pedoman Anda.</p>
+    {% endif %}
+    {% else %}
+    <p class="text-xs">Sumber ini sudah dihapus dari sistem.</p>
+    {% endif %}
+</div>

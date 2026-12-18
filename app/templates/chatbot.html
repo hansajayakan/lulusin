@@ -32,22 +32,25 @@
                 <div>
                     <h1 class="font-bold text-slate-800 text-sm sm:text-base">Chatbot RAG Pedoman Magang &amp; Skripsi
                     </h1>
-                    <p class="text-xs text-slate-500">Basis Pengetahuan: Pedoman Magang SI-TI 2023/2024 &amp; Pedoman
-                        Skripsi TI 2023/2024</p>
+                    <p class="text-xs text-slate-600">
+                        {% if sources %}Dijawab dari: {{ sources|map(attribute='title')|join(', ') }}{% else %}Belum ada pedoman aktif, jadi pertanyaan belum bisa dijawab.{% endif %}
+                    </p>
                 </div>
                 <div class="flex items-center gap-2 text-xs">
                     <label for="topic-scope" class="text-slate-500 font-medium">Filter Pedoman:</label>
                     <select id="topic-scope" name="topic_scope" form="chat-form"
                         class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-medium">
                         <option value="all" {{ 'selected' if active_scope == 'all' }}>Semua Pedoman</option>
-                        <option value="magang" {{ 'selected' if active_scope == 'magang' }}>Khusus Magang Kerja</option>
-                        <option value="skripsi" {{ 'selected' if active_scope == 'skripsi' }}>Khusus Skripsi TI</option>
+                        {% set active_categories = sources|map(attribute='category')|list %}
+                        {% for value, label in [('magang', 'Khusus Magang Kerja'), ('skripsi', 'Khusus Skripsi')] %}
+                        <option value="{{ value }}" {{ 'disabled' if value not in active_categories }} {{ 'selected' if active_scope == value and value in active_categories }}>{{ label }}{{ ' (tidak tersedia)' if value not in active_categories }}</option>
+                        {% endfor %}
                     </select>
                 </div>
             </div>
 
             <!-- Daftar Pesan -->
-            <div id="chat-container" class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/40 chat-scroll">
+            <div id="chat-container" role="log" aria-label="Percakapan" class="flex-1 overflow-y-auto p-5 space-y-4 bg-slate-50/40 chat-scroll">
                 {% if not messages %}
                 <div id="empty-chat-banner" class="max-w-xl mx-auto text-center py-8">
                     <div
@@ -91,20 +94,18 @@
 
             <!-- Form Input Chat HTMX -->
             <form id="chat-form" hx-post="/api/chat/send" hx-target="#chat-container" hx-swap="beforeend"
-                hx-indicator="#chat-loading"
+                hx-indicator="#chat-loading" hx-sync="this:drop"
                 hx-disabled-elt="find button[type='submit']"
-                hx-on::before-request="const b=document.getElementById('empty-chat-banner'); if(b) b.remove();"
-                hx-on::after-request="if (event.detail.successful) { document.getElementById('chat-input').value=''; } else { showChatError(); } const c=document.getElementById('chat-container'); c.scrollTop=c.scrollHeight; document.getElementById('chat-input').focus();"
                 class="p-4 border-t border-slate-200 bg-white">
                 <input type="hidden" id="active-session-id" name="session_id"
                     value="{{ active_session.id if active_session else '' }}" />
                 <div class="flex items-center gap-2.5">
-                    <input id="chat-input" type="text" name="message" required minlength="2" maxlength="{{ max_message_chars }}" autocomplete="off"
+                    <input id="chat-input" aria-label="Pertanyaan Anda" type="text" name="message" required minlength="2" maxlength="{{ max_message_chars }}" autocomplete="off"
                         placeholder="Tulis pertanyaan Anda tentang SOP Magang atau Skripsi IBI KKG..."
-                        class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
+                        class="flex-1 min-w-0 px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
                     <button type="submit"
-                        class="px-5 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold shadow transition flex items-center gap-2">
-                        <span>Kirim</span>
+                        class="px-5 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold shadow transition flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                        <span id="chat-send-label">Kirim</span>
                         <span id="chat-loading"
                             class="htmx-indicator w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin"></span>
                     </button>
@@ -130,13 +131,116 @@
         });
     }
 
-    function showChatError() {
-        const c = document.getElementById('chat-container');
+    // ---- Pengiriman pertanyaan: tampil seketika, dan teks tidak pernah hilang bila gagal ----
+    const chatForm = document.getElementById('chat-form');
+    const chatInput = document.getElementById('chat-input');
+    const chatBox = document.getElementById('chat-container');
+    const sendButton = chatForm.querySelector('button[type="submit"]');
+    const sendLabel = document.getElementById('chat-send-label');
+    let pendingText = '', slowTimer = null, waitTimer = null;
+
+    function bubble(wrapperClass, className, text) {
+        const wrap = document.createElement('div');
+        wrap.className = wrapperClass;
         const div = document.createElement('div');
-        div.className = 'p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs';
-        div.textContent = 'Gagal mengirim pertanyaan (koneksi terputus atau server sibuk). Pertanyaan Anda masih ada di kolom input, silakan coba kirim ulang.';
-        c.appendChild(div);
+        div.className = className;
+        div.textContent = text;
+        wrap.appendChild(div);
+        return wrap;
     }
+
+    function showPending(text) {
+        const box = document.createElement('div');
+        box.id = 'chat-pending';
+        box.className = 'space-y-4';
+        box.appendChild(bubble('flex justify-end', 'max-w-[82%] rounded-2xl rounded-tr-sm bg-ibikkg-900 text-white px-4 py-3 text-sm shadow-sm whitespace-pre-line break-words', text));
+        const wait = bubble('flex justify-start', 'rounded-2xl rounded-tl-sm bg-white border border-slate-200 px-4 py-3 text-sm text-slate-600 shadow-sm', 'Mencari di pedoman…');
+        box.appendChild(wait);
+        chatBox.appendChild(box);
+        chatBox.scrollTop = chatBox.scrollHeight;
+        slowTimer = setTimeout(() => { wait.firstChild.textContent = 'Masih menyusun jawaban, mohon tunggu…'; }, 8000);
+    }
+
+    function clearPending() {
+        clearTimeout(slowTimer);
+        document.getElementById('chat-pending')?.remove();
+    }
+
+    function showNotice(text, warn) {
+        document.getElementById('chat-notice')?.remove();
+        const div = document.createElement('div');
+        div.id = 'chat-notice';
+        div.setAttribute('role', 'alert');
+        div.className = 'p-3 rounded-xl border text-sm ' + (warn ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-700');
+        div.textContent = text;
+        chatBox.appendChild(div);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function holdSend(seconds) {
+        clearInterval(waitTimer);
+        const until = Date.now() + seconds * 1000;
+        const tick = () => {
+            const left = Math.ceil((until - Date.now()) / 1000);
+            sendButton.disabled = left > 0;
+            sendLabel.textContent = left > 0 ? `Tunggu ${left} dtk` : 'Kirim';
+            if (left <= 0) { clearInterval(waitTimer); document.getElementById('chat-notice')?.remove(); }
+        };
+        waitTimer = setInterval(tick, 500);
+        tick();
+    }
+
+    chatForm.addEventListener('htmx:beforeRequest', (e) => {
+        if (chatInput.value.trim().length < 2) { e.preventDefault(); return; }
+        document.getElementById('chat-notice')?.remove();
+        document.getElementById('empty-chat-banner')?.classList.add('hidden');
+        pendingText = chatInput.value;
+        chatInput.value = '';
+        showPending(pendingText);
+    });
+
+    chatForm.addEventListener('htmx:afterRequest', (e) => {
+        clearPending();
+        if (e.detail.successful) {
+            document.getElementById('empty-chat-banner')?.remove();
+        } else {
+            // Teks yang mungkin sudah diketik selama menunggu tidak ditimpa
+            if (!chatInput.value.trim()) chatInput.value = pendingText;
+            if (!chatBox.querySelector('[data-user-message]')) document.getElementById('empty-chat-banner')?.classList.remove('hidden');
+            const xhr = e.detail.xhr;
+            if (xhr && xhr.status === 429) {
+                let msg = 'Terlalu banyak pesan dalam waktu singkat.';
+                try { msg = JSON.parse(xhr.responseText).detail || msg; } catch (_) {}
+                showNotice(msg + ' Pertanyaan Anda tetap tersimpan di kolom input.', true);
+                // Ditunda agar tidak dibatalkan saat HTMX mengaktifkan kembali tombol
+                setTimeout(() => holdSend(parseInt(xhr.getResponseHeader('Retry-After'), 10) || 30), 0);
+            } else {
+                showNotice('Pertanyaan belum terkirim karena koneksi terputus atau server sibuk. Teksnya masih ada di kolom input, silakan kirim lagi.');
+            }
+        }
+        chatInput.focus({ preventScroll: true });
+    });
+
+    // Galat chat sudah ditampilkan di percakapan; jangan munculkan toast ganda dari base.html
+    ['htmx:responseError', 'htmx:sendError'].forEach(n => chatForm.addEventListener(n, e => e.stopPropagation()));
+
+    // ---- Sumber jawaban: klik untuk membuka, klik lagi untuk menutup ----
+    chatBox.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-source]');
+        if (!btn) return;
+        const wasOpen = btn.getAttribute('aria-expanded') === 'true';
+        const panel = document.getElementById(btn.getAttribute('aria-controls'));
+        btn.parentElement.querySelectorAll('[data-source]').forEach(b => b.setAttribute('aria-expanded', 'false'));
+        if (wasOpen) {
+            panel.replaceChildren();
+        } else {
+            btn.setAttribute('aria-expanded', 'true');
+            htmx.ajax('GET', btn.dataset.source, { source: btn, target: panel, swap: 'innerHTML' });
+        }
+    });
+    chatBox.addEventListener('htmx:afterRequest', (e) => {
+        if (e.target.matches?.('[data-source]') && !e.detail.successful) e.target.setAttribute('aria-expanded', 'false');
+    });
 
     function fillPrompt(text) {
         const inp = document.getElementById('chat-input');
@@ -146,15 +250,17 @@
 
     window.addEventListener('DOMContentLoaded', () => {
         renderAllMarkdown();
-        const c = document.getElementById('chat-container');
-        if (c) c.scrollTop = c.scrollHeight;
+        chatBox.scrollTop = chatBox.scrollHeight;
     });
 
-    // Jalankan render Markdown otomatis setiap kali HTMX menyisipkan jawaban baru
-    document.body.addEventListener('htmx:afterSwap', () => {
+    // Setelah jawaban baru disisipkan: render Markdown, lalu gulir ke awal pertanyaan agar jawaban terbaca dari atas
+    document.body.addEventListener('htmx:afterSwap', (e) => {
+        if (e.detail.target !== chatBox) return;
+        clearPending();
+        document.getElementById('empty-chat-banner')?.remove();
         renderAllMarkdown();
-        const c = document.getElementById('chat-container');
-        if (c) c.scrollTop = c.scrollHeight;
+        const asked = [...chatBox.querySelectorAll('[data-user-message]')].pop();
+        if (asked) chatBox.scrollTop += asked.getBoundingClientRect().top - chatBox.getBoundingClientRect().top - 12;
     });
 </script>
 {% endblock %}
