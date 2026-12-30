@@ -16,8 +16,8 @@ class Settings(BaseSettings):
 
     # Keamanan sesi & akun demo
     COOKIE_SECURE: bool = False          # set True saat aplikasi di-deploy dengan HTTPS
-    SEED_DEMO_USER: bool = True          # set False di server produksi
-    DEMO_USER_PASSWORD: str = "Password123!"
+    SEED_DEMO_USER: bool = False         # True hanya untuk demo; kredensialnya tampil di halaman login
+    DEMO_USER_PASSWORD: str = ""         # wajib diisi bila SEED_DEMO_USER aktif
     LOGIN_MAX_ATTEMPTS: int = 5          # batas gagal login sebelum dikunci sementara
     LOGIN_LOCK_MINUTES: int = 15
 
@@ -76,6 +76,7 @@ class Settings(BaseSettings):
     KBBI_LEMMA_PATH: Path = BASE_DIR / "data" / "kbbi_lemma.txt"
     KBBI_COMMON_PATH: Path = BASE_DIR / "data" / "kbbi_common_words.txt"
     FOREIGN_TERMS_PATH: Path = BASE_DIR / "data" / "foreign_terms.txt"
+    PRODUCT_NAMES_PATH: Path = BASE_DIR / "data" / "product_names.txt"
 
     @field_validator("APP_NAME")
     @classmethod

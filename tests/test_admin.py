@@ -227,7 +227,7 @@ def test_hapus_akun_beserta_seluruh_datanya(admin, new_client):
     assert s.query(DocumentCheck).filter(DocumentCheck.user_id == uid).count() == 1
     s.close()
 
-    r = admin.post(f"/admin/users/{uid}/delete", follow_redirects=False)
+    r = admin.post(f"/admin/users/{uid}/delete", data={"confirm_text": "51230014"}, follow_redirects=False)
     assert "dihapus" in flash(r, "ok")
     s = db()
     assert s.get(User, uid) is None
@@ -250,7 +250,7 @@ def test_hapus_massal_hanya_mahasiswa(admin, new_client):
         ids[u.email] = u.id
     me = s.query(User).filter(User.email == ADMIN_EMAIL).one().id
     s.close()
-    r = admin.post("/admin/users/bulk-delete", data={"ids": list(ids.values()) + [me]}, follow_redirects=False)
+    r = admin.post("/admin/users/bulk-delete", data={"ids": list(ids.values()) + [me], "confirm_text": "HAPUS 2"}, follow_redirects=False)
     assert "2 akun mahasiswa dihapus" in flash(r, "ok") and "2 akun dilewati" in flash(r, "ok")
     s = db()
     left = [u.email for u in s.query(User).filter(User.email.like("uji.massal%")).all()]
@@ -274,10 +274,11 @@ def test_perlindungan_akun_admin(admin, new_client):
     s = db()
     other = s.query(User).filter(User.email == "uji.admin2@kwikkiangie.ac.id").one().id
     s.close()
-    assert "diubah" in flash(admin.post(f"/admin/users/{other}/role", data={"role": "admin"}, follow_redirects=False), "ok")
+    assert "diubah" in flash(admin.post(f"/admin/users/{other}/role", data={
+        "role": "admin", "confirm": "ya", "from_role": "mahasiswa"}, follow_redirects=False), "ok")
     assert "tidak dapat dihapus" in flash(admin.post(f"/admin/users/{other}/delete", follow_redirects=False), "err")
-    admin.post(f"/admin/users/{other}/role", data={"role": "staf"})
-    assert "dihapus" in flash(admin.post(f"/admin/users/{other}/delete", follow_redirects=False), "ok")
+    admin.post(f"/admin/users/{other}/role", data={"role": "staf", "confirm": "ya", "from_role": "admin"})
+    assert "dihapus" in flash(admin.post(f"/admin/users/{other}/delete", data={"confirm_text": "51230030"}, follow_redirects=False), "ok")
     assert "tidak valid" in flash(admin.post(f"/admin/users/{other}/role", data={"role": "superuser"}, follow_redirects=False), "err") or True
 
 

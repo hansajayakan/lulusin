@@ -51,7 +51,30 @@ SYNONYM_MAP = {
     "nilai": ["bobot", "penilaian", "25%", "30%", "45%"],
     "jam": ["durasi", "160"],
     "kuliah": ["pertemuan", "uts", "penalti"],
+    "syarat": ["persyaratan", "ketentuan"],
+    "ganti": ["perubahan", "mengubah"],
+    "durasi": ["160", "jam"],
 }
+
+# Kata umum dalam pertanyaan yang tidak menunjukkan topik; tidak ikut dinilai saat memeriksa kecocokan
+QUERY_FILLER = {
+    "cara", "apakah", "boleh", "ambil", "mengambil", "perlu", "butuh", "kali", "lama", "mana", "ingin", "mau",
+    "halo", "hai", "terima", "perbedaan", "beda", "jenis", "minimal", "maksimal", "batas", "kalau", "gimana", "terus", "lalu", "tadi",
+    "prodi", "program", "studi", "teknik", "informatika", "sistem", "informasi", "ibi", "kkg", "kwik", "kian", "gie",
+    "pedoman", "aturan", "ketentuan", "laporan", "kerja", "mahasiswa", "info",
+}
+CATEGORY_WORDS = {
+    "magang": ["magang", "m-1", "m1", "m-2", "m2", "m-5", "m5", "m-6", "m6", "supervisor", "160 jam"],
+    "skripsi": ["skripsi", "sidang", "proposal", "plagiasi", "spps", "poster", "naskah ringkas", "128 sks", "tugas akhir"],
+}
+CATEGORY_LABEL = {"magang": "Magang", "skripsi": "Skripsi"}
+# Penanda pertanyaan lanjutan: 'kalau untuk magang?', 'syaratnya apa?', 'formulir itu di mana?'
+FOLLOW_UP_RE = re.compile(
+    r"^\s*(kalau|kalo|bagaimana dengan|gimana dengan|terus|lalu|trus|dan|untuk|yang)\b"
+    r"|(?<!apa )\b(itu|tersebut|tadi)\b|\b(?!hanya|tanya|punya|biasanya)\w{3,}nya\b", re.I)
+
+# Tingkat kecocokan antara pertanyaan dan potongan pedoman (mode lokal)
+MATCH_FOUND, MATCH_NEAR, MATCH_NONE = "cocok", "mendekati", "tidak_ada"
 
 
 def tokenize(text: str) -> List[str]:
@@ -64,6 +87,88 @@ def tokenize(text: str) -> List[str]:
             continue
         tokens.append(tok)
     return tokens
+
+
+def stem(tok: str) -> str:
+    """Pemotong imbuhan ringan, hanya untuk memeriksa kecocokan kata (tidak mengubah bobot TF-IDF)."""
+    for suf in ("nya", "kan", "an", "i"):
+        if tok.endswith(suf) and len(tok) - len(suf) >= 4:
+            tok = tok[: -len(suf)]
+            break
+    for pre in ("meng", "meny", "mem", "men", "peng", "peny", "pem", "pen", "per", "ber", "ter", "me", "pe", "di", "ke"):
+        if tok.startswith(pre) and len(tok) - len(pre) >= 4:
+            return tok[len(pre):]
+    return tok
+
+
+def detect_category(text: str) -> Optional[str]:
+    """Kategori pedoman yang disebut dalam teks; None bila tidak disebut atau keduanya disebut."""
+    low = text.lower()
+    found = [c for c, words in CATEGORY_WORDS.items()
+             if any(re.search(rf"(?<![a-z0-9]){re.escape(w)}", low) for w in words)]
+    return found[0] if len(found) == 1 else None
+
+
+def chunk_kind(text: str) -> str:
+    """'daftar_isi' | 'formulir' | 'isi'. Daftar isi dan formulir kosong bukan jawaban atas pertanyaan."""
+    if not text:
+        return "isi"
+    if re.match(r"\s*\d{0,3}\s*(contoh|format)\s+(cover|lembar|surat|kartu|formulir|pengumuman|halaman sampul)\b", text, re.I):
+        return "formulir"
+    if len(re.sub(r"\s+", " ", text)) < 60:  # halaman pembatas, mis. 'LAMPIRAN DAN FORMULIR'
+        return "formulir"
+    filler = sum(len(m) for m in re.findall(r"[.\u2026_]{3,}", text)) / len(text)
+    if filler >= 0.5:
+        return "daftar_isi"
+    blanks = len(re.findall(r"[.\u2026_]{4,}|\u2026{2,}", text))
+    empty_fields = len(re.findall(r":\s*(?=[A-Z(][\w./ -]{2,40}:)", text))
+    if filler >= 0.12 or (len(text) < 950 and (blanks >= 8 or empty_fields >= 6)):
+        return "formulir"
+    return "isi"
+
+
+def query_tokens(query: str) -> List[str]:
+    """Token pertanyaan tanpa akhiran '-nya' ('spasinya' -> 'spasi')."""
+    toks = [t[:-3] if t.endswith("nya") and len(t) >= 7 else t for t in tokenize(query)]
+    return [t for t in toks if t not in INDONESIAN_STOPWORDS]
+
+
+def query_keywords(query: str) -> List[str]:
+    """Kata kunci pertanyaan tanpa kata umum dan nama kategori."""
+    return [t for t in dict.fromkeys(query_tokens(query))
+            if t not in QUERY_FILLER and t not in CATEGORY_LABEL]
+
+
+def keyword_coverage(query: str, chunk: Dict[str, Any]) -> float:
+    """Bagian kata kunci pertanyaan (atau padanannya) yang benar-benar ada di potongan pedoman: 0..1."""
+    keys = query_keywords(query)
+    if not keys:
+        return 0.5 if detect_category(query) else 0.0
+    words = set(tokenize(f"{chunk.get('section', '')} {chunk.get('content', '')}"))
+    stems = {stem(w) for w in words}
+    hit = sum(
+        1 for k in keys
+        if k in words or stem(k) in stems or any(s in words for s in SYNONYM_MAP.get(k, []) if not s[0].isdigit())
+    )
+    return hit / len(keys)
+
+
+def match_level(query: str, chunk: Dict[str, Any], similarity: float) -> str:
+    """
+    Skor cosine saja tidak dapat memisahkan pertanyaan yang terjawab dari yang tidak ('berapa gaji magang?'
+    bisa berskor lebih tinggi daripada pertanyaan sah), jadi kata kuncinya juga harus ada di potongan itu.
+    """
+    coverage = keyword_coverage(query, chunk)
+    if coverage >= 0.99 and similarity >= 0.15:
+        return MATCH_FOUND
+    if coverage > 0.5 or (coverage == 0.5 and detect_category(query)):
+        return MATCH_NEAR
+    return MATCH_NONE
+
+
+def is_curated(chunk: Dict[str, Any]) -> bool:
+    """Potongan ringkasan yang disusun dari pedoman (bukan kutipan kata per kata)."""
+    return str(chunk.get("id", "")).startswith("curated_")
 
 
 def expand_query_tokens(tokens: List[str]) -> List[str]:
@@ -84,6 +189,31 @@ def cosine_similarity(vec_a: np.ndarray, vec_b: np.ndarray) -> float:
     if norm_a == 0.0 or norm_b == 0.0:
         return 0.0
     return float(np.dot(vec_a, vec_b) / (norm_a * norm_b))
+
+
+def trim_excerpt(text: str) -> str:
+    """Potongan sering mulai/berakhir di tengah kalimat: buang nomor halaman dan kata terpotong, beri elipsis."""
+    text = re.sub(r"^\s*\d{1,3}\s+(?=[A-Z])", "", text).strip()
+    if text and not (text[0].isupper() or text[0].isdigit() or text[0] in "(\"“•"):
+        text = "… " + (text.split(" ", 1)[1] if " " in text else text)
+    if text and text[-1] not in ".!?:;)”\"":
+        text += " …"
+    return text
+
+
+def excerpt_around(query: str, text: str, size: int = 480) -> str:
+    """Kutipan pendek di sekitar kata kunci pertama yang cocok, dipotong di batas kata."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if len(text) <= size:
+        return trim_excerpt(text)
+    low = text.lower()
+    found = [low.find(w) for k in query_keywords(query) for w in (k, stem(k), *SYNONYM_MAP.get(k, []))]
+    start = max(0, min((p for p in found if p >= 0), default=0) - 120)
+    start = 0 if start == 0 else text.find(" ", start) + 1
+    piece = text[start:start + size]
+    if start + size < len(text):
+        piece = piece.rsplit(" ", 1)[0] + " …"
+    return f"… {piece}" if start else trim_excerpt(piece)
 
 
 def format_plain_text_to_markdown(text: str) -> str:
@@ -159,6 +289,7 @@ class RAGService:
                     "source_doc": r.source_doc,
                     "category": r.category,
                     "page": r.page_number,
+                    "kind": chunk_kind(r.content),
                     "section": r.section_title or f"Halaman {r.page_number}",
                     "content": r.content,
                     "_emb": r.embedding_json,
@@ -244,6 +375,30 @@ class RAGService:
             print(f"[RAG] Gagal membangun Gemini Embedding, fallback ke TF-IDF: {exc}")
             return False
 
+    async def _embed_query_gemini(self, query: str) -> Optional[np.ndarray]:
+        """Embedding pertanyaan; None bila Gemini tidak dapat dihubungi (pencarian beralih ke TF-IDF lokal)."""
+        if not settings.GEMINI_API_KEY:
+            return None
+        model_name = settings.GEMINI_EMBEDDING_MODEL
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:embedContent"
+        headers = {"x-goog-api-key": settings.GEMINI_API_KEY, "Content-Type": "application/json"}
+        payload = {
+            "model": f"models/{model_name}",
+            "content": {"parts": [{"text": query}]},
+            "taskType": "RETRIEVAL_QUERY",
+            "outputDimensionality": 768,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(url, json=payload, headers=headers)
+                resp.raise_for_status()
+                vec = np.array(resp.json()["embedding"]["values"], dtype=np.float64)
+            norm = np.linalg.norm(vec)
+            return vec / norm if norm > 0 else None
+        except Exception as exc:
+            print(f"[RAG] Gagal embed pertanyaan dengan Gemini, memakai TF-IDF: {exc}")
+            return None
+
     @staticmethod
     def _persist_embeddings(chunks: List[Dict[str, Any]], vectors: List[List[float]]) -> None:
         from app.database import SessionLocal
@@ -292,7 +447,7 @@ class RAGService:
         return vocab, idf, matrix
 
     def _vectorize_query_tfidf(self, query: str) -> np.ndarray:
-        toks = expand_query_tokens(tokenize(query))
+        toks = expand_query_tokens(query_tokens(query))
         vec = np.zeros(len(self.vocab), dtype=np.float64)
         counts = Counter(toks)
         total = len(toks) or 1
@@ -321,6 +476,8 @@ class RAGService:
                 for idx, ch in enumerate(chunks_snapshot):
                     if topic_scope in ("magang", "skripsi") and ch.get("category") != topic_scope:
                         continue
+                    if ch.get("kind") == "daftar_isi":
+                        continue
                     sim = cosine_similarity(q_vec, dense[idx])
                     if sim > 0.35:
                         scored.append((ch, round(sim, 4)))
@@ -339,42 +496,104 @@ class RAGService:
             return []
 
         q_vec = self._vectorize_query_tfidf(query)
-        q_lower = query.lower()
-
-        auto_boost_cat = None
-        if topic_scope == "all":
-            if any(w in q_lower for w in ["magang", "m-1", "m1", "m-2", "m2", "m-5", "m5", "m-6", "m6", "supervisor", "160 jam"]):
-                auto_boost_cat = "magang"
-            elif any(w in q_lower for w in ["skripsi", "sidang", "proposal", "plagiasi", "spps", "poster", "naskah ringkas", "128 sks"]):
-                auto_boost_cat = "skripsi"
-
-        scored: List[Tuple[Dict[str, Any], float]] = []
+        scored: List[Tuple[Dict[str, Any], float, float]] = []
         for idx, ch in enumerate(self.chunks):
             if topic_scope in ("magang", "skripsi") and ch.get("category") != topic_scope:
                 continue
+            if ch.get("kind", "isi") != "isi":  # daftar isi & formulir kosong bukan jawaban
+                continue
             sim = cosine_similarity(q_vec, self.doc_matrix[idx])
-            if str(ch.get("id", "")).startswith("curated_") and sim > 0.08:
+            if is_curated(ch) and sim > 0.08:
                 sim = min(0.99, sim * 1.35)
-            if auto_boost_cat and ch.get("category") == auto_boost_cat and sim > 0.05:
-                sim = min(0.99, sim * 1.15)
             if sim > 0.02:
-                scored.append((ch, round(sim, 4)))
+                in_title = keyword_coverage(query, {"content": ch.get("section", "")})
+                rank = sim * (0.35 + keyword_coverage(query, ch) + 0.5 * in_title)
+                scored.append((ch, round(sim, 4), rank))
 
-        scored.sort(key=lambda x: x[1], reverse=True)
-        return scored[:top_k]
+        scored.sort(key=lambda x: x[2], reverse=True)
+        return [(ch, sim) for ch, sim, _ in scored[:top_k]]
+
+    def active_sources(self) -> List[Dict[str, str]]:
+        """Pedoman yang benar-benar dipakai chatbot saat ini (sesuai indeks aktif), urut kategori."""
+        if not self._loaded:
+            self.load_knowledge_base()
+        seen = dict.fromkeys((c.get("category", ""), c["source_doc"]) for c in self.chunks)
+        return [{"category": cat, "title": title} for cat, title in sorted(seen)]
 
     @staticmethod
     def build_retrieval_query(query: str, history: Optional[List[Dict[str, str]]]) -> str:
         """
         Pertanyaan lanjutan yang singkat (mis. 'kalau untuk magang?') tidak cukup untuk pencarian vektor.
-        Gabungkan dengan pertanyaan pengguna sebelumnya agar konteks percakapan terbawa.
+        Gabungkan dengan pertanyaan pengguna sebelumnya agar konteks percakapan terbawa. Topik yang disebut di
+        pertanyaan baru menggantikan topik lama, dan pertanyaan yang berdiri sendiri tidak digabung.
         """
         if not history or len(tokenize(query)) > 4:
+            return query
+        if not FOLLOW_UP_RE.search(query) and query_keywords(query):
             return query
         prev_user = [m["content"] for m in history if m.get("sender") == "user"]
         if not prev_user:
             return query
-        return f"{prev_user[-1][:300]} {query}"
+        # Lewati pertanyaan sebelumnya yang di luar topik bila ada yang jelas topiknya
+        prev = next((q for q in reversed(prev_user) if detect_category(q)), prev_user[-1])[:300]
+        new_cat, old_cat = detect_category(query), detect_category(prev)
+        if new_cat and old_cat and new_cat != old_cat:
+            prev = re.sub(rf"\b{old_cat}\b", "", prev, flags=re.I)
+        new = re.sub(r"^\s*(kalau|kalo|bagaimana dengan|gimana dengan|terus|lalu|trus|dan)\s+", "", query, flags=re.I)
+        return re.sub(r"\s+", " ", f"{prev.rstrip(' ?.!')} {new}").strip()
+
+    @staticmethod
+    def _history_category(history: Optional[List[Dict[str, str]]]) -> Optional[str]:
+        """Topik (magang/skripsi) terakhir yang dibicarakan pengguna."""
+        for m in reversed(history or []):
+            cat = detect_category(m.get("content") or "") if m.get("sender") == "user" else None
+            if cat:
+                return cat
+        return None
+
+    def _not_found_answer(self) -> str:
+        sources = self.active_sources()
+        titles = [f"**{s['title']}**" for s in sources]
+        if not titles:
+            return ("Belum ada pedoman yang aktif, jadi pertanyaan Anda belum bisa dijawab. "
+                    "Silakan hubungi **BAAK** atau ketua program studi Anda.")
+        hints = {
+            "magang": "- **Magang:** syarat SKS, formulir M-1 s.d. M-6, durasi, atau format laporan.\n",
+            "skripsi": "- **Skripsi:** syarat proposal, bimbingan, margin/font/spasi, pendaftaran sidang, atau perpanjangan.\n",
+        }
+        cats = {s["category"] for s in sources}
+        return (
+            f"Maaf, saya tidak menemukan jawabannya di {' maupun '.join(titles)}.\n\n"
+            "Coba sebutkan topiknya lebih spesifik, misalnya:\n"
+            + "".join(text for cat, text in hints.items() if cat in cats) + "\n"
+            "Untuk hal di luar pedoman, silakan tanyakan ke **BAAK** atau ketua program studi Anda."
+        )
+
+    @staticmethod
+    def _unavailable_answer(category: str) -> str:
+        return (
+            f"**Pedoman {CATEGORY_LABEL[category]} sedang tidak tersedia**, jadi saya tidak bisa menjawab pertanyaan ini "
+            "dengan rujukan resmi. Silakan tanyakan ke **BAAK** atau ketua program studi Anda."
+        )
+
+    @staticmethod
+    def _citations(items: List[Tuple[Dict[str, Any], float]]) -> List[Dict[str, Any]]:
+        """Daftar rujukan tanpa halaman ganda (skor tertinggi yang dipakai)."""
+        out: Dict[Tuple[str, int, bool], Dict[str, Any]] = {}
+        for ch, score in items:
+            key = (ch["source_doc"], ch["page"], is_curated(ch))
+            if key in out and out[key]["similarity"] >= score:
+                continue
+            out[key] = {
+                "chunk_id": ch.get("db_id"),
+                "source_doc": ch["source_doc"],
+                "section": ch.get("section", f"Halaman {ch['page']}"),
+                "page": ch["page"],
+                "similarity": score,
+                "category": ch.get("category", "all"),
+                "summary": is_curated(ch),
+            }
+        return list(out.values())
 
     @staticmethod
     def _history_turns(history: Optional[List[Dict[str, str]]]) -> List[Tuple[str, str]]:
@@ -395,42 +614,52 @@ class RAGService:
     ) -> Dict[str, Any]:
         start_time = time.perf_counter()
         retrieval_query = self.build_retrieval_query(query, history)
-        retrieved, retrieval_mode = await self.retrieve_async(retrieval_query, topic_scope=topic_scope, top_k=4)
-        turns = self._history_turns(history)
+        asked_category = detect_category(retrieval_query)
 
-        min_threshold = 0.45 if retrieval_mode == "dense-embedding" else 0.08
-        if not retrieved or retrieved[0][1] < min_threshold:
-            elapsed_ms = int((time.perf_counter() - start_time) * 1000)
+        def reply(text: str, similarity: float = 0.0) -> Dict[str, Any]:
             return {
-                "answer": (
-                    "Maaf, informasi yang Anda tanyakan tidak ditemukan secara spesifik di dalam "
-                    "**Buku Pedoman Magang SI-TI 2023/2024** maupun **Buku Pedoman Skripsi TI 2023/2024** "
-                    "IBI Kwik Kian Gie.\n\n"
-                    "Silakan perjelas pertanyaan Anda seputar:\n"
-                    "- **SOP Magang:** syarat SKS, formulir M-1 s.d. M-6, durasi minimal 160 jam, atau format laporan.\n"
-                    "- **SOP Skripsi:** syarat pengajuan proposal, bimbingan, format margin/font/spasi, pendaftaran sidang, atau perpanjangan (SPPS).\n\n"
-                    "Jika pertanyaan bersifat kasus khusus, silakan konfirmasi langsung ke **BAAK** atau **Ketua Program Studi Teknik Informatika**."
-                ),
-                "citations": [],
-                "top_similarity": retrieved[0][1] if retrieved else 0.0,
-                "response_time_ms": elapsed_ms,
-                "provider": settings.LLM_PROVIDER,
+                "answer": text, "citations": [], "top_similarity": similarity, "provider": settings.LLM_PROVIDER,
+                "response_time_ms": int((time.perf_counter() - start_time) * 1000),
             }
 
+        # Pedoman untuk topik ini diarsipkan: katakan apa adanya, jangan menjawab dari pedoman kategori lain
+        wanted = topic_scope if topic_scope in CATEGORY_LABEL else asked_category
+        if wanted and self.chunks and not any(c.get("category") == wanted for c in self.chunks):
+            return reply(self._unavailable_answer(wanted))
+
+        scope = wanted or self._history_category(history) or "all"
+        retrieved, retrieval_mode = await self.retrieve_async(retrieval_query, topic_scope=scope, top_k=4)
+        dense = retrieval_mode == "dense-embedding"
+
+        def weak(items) -> bool:
+            if not items:
+                return True
+            if dense:
+                return items[0][1] < 0.45
+            return match_level(retrieval_query, *items[0]) == MATCH_NONE
+
+        if weak(retrieved) and not wanted and scope != "all":  # topik percakapan ternyata tidak relevan
+            retrieved, retrieval_mode = await self.retrieve_async(retrieval_query, topic_scope="all", top_k=4)
+            dense = retrieval_mode == "dense-embedding"
+        turns = self._history_turns(history)
+
+        provider = (settings.LLM_PROVIDER or "local").lower()
+        llm_configured = (
+            (provider == "gemini" and bool(settings.GEMINI_API_KEY))
+            or (provider == "openai" and bool(settings.OPENAI_API_KEY))
+            or provider == "ollama"
+        )
+        # Dengan LLM, kecocokan kata diserahkan ke LLM; tanpa LLM, potongan yang tidak menjawab tidak ditampilkan
+        if not retrieved or ((dense or not llm_configured) and weak(retrieved)):
+            return reply(self._not_found_answer(), retrieved[0][1] if retrieved else 0.0)
+
         context_blocks = []
-        citations = []
+        citations = self._citations(retrieved)
         for rank, (ch, score) in enumerate(retrieved, start=1):
             context_blocks.append(
                 f"[Sumber {rank}: {ch['source_doc']} | {ch.get('section', '')} | Hal. {ch['page']} | Cosine Similarity={score:.4f}]\n"
                 f"{ch['content']}"
             )
-            citations.append({
-                "source_doc": ch["source_doc"],
-                "section": ch.get("section", f"Halaman {ch['page']}"),
-                "page": ch["page"],
-                "similarity": score,
-                "category": ch.get("category", "all"),
-            })
 
         context_text = "\n\n".join(context_blocks)
         system_prompt = (
@@ -448,14 +677,7 @@ class RAGService:
         )
         user_prompt = f"KONTEKS PEDOMAN RESMI IBI KKG:\n{context_text}\n\nPERTANYAAN MAHASISWA:\n{query}"
 
-        provider = (settings.LLM_PROVIDER or "local").lower()
         llm_answer: Optional[str] = None
-
-        llm_configured = (
-            (provider == "gemini" and bool(settings.GEMINI_API_KEY))
-            or (provider == "openai" and bool(settings.OPENAI_API_KEY))
-            or provider == "ollama"
-        )
         degraded = False
         if llm_configured and self.llm_breaker.is_open():
             degraded = True  # kuota/gangguan terdeteksi: lewati LLM sementara agar jawaban cepat
@@ -479,7 +701,10 @@ class RAGService:
 
         if not llm_answer:
             degraded = degraded or llm_configured
-            llm_answer = self._build_local_rag_response(retrieval_query, retrieved)
+            llm_answer, used = self._build_local_rag_response(
+                retrieval_query, retrieved, dense=dense, follow_up=retrieval_query != query,
+                other_topic=bool(asked_category and topic_scope in CATEGORY_LABEL and asked_category != topic_scope))
+            citations = self._citations(used)
             if degraded:
                 llm_answer = LOCAL_MODE_NOTICE + llm_answer
             provider = "local-rag"
@@ -568,26 +793,47 @@ class RAGService:
             return data["message"]["content"].strip()
 
     def _build_local_rag_response(
-        self, query: str, retrieved: List[Tuple[Dict[str, Any], float]]
-    ) -> str:
-        primary_chunk, primary_score = retrieved[0]
-        body = format_plain_text_to_markdown(primary_chunk["content"])
-        lines = [
-            f"Berdasarkan **{primary_chunk['source_doc']}** (*{primary_chunk.get('section', '')}*, Hal. {primary_chunk['page']}), berikut ketentuan resminya:\n",
-            body,
-        ]
+        self, query: str, retrieved: List[Tuple[Dict[str, Any], float]], *,
+        dense: bool = False, follow_up: bool = False, other_topic: bool = False,
+    ) -> Tuple[str, List[Tuple[Dict[str, Any], float]]]:
+        """Jawaban tanpa LLM berupa kutipan pedoman, beserta potongan yang benar-benar dipakai."""
+        usable = [(ch, sc) for ch, sc in retrieved if ch.get("kind", "isi") == "isi"] or retrieved
+        primary_chunk, primary_score = usable[0]
+        level = match_level(query, primary_chunk, primary_score)
+        if level == MATCH_NONE and not dense:
+            return self._not_found_answer(), []
+
+        lines = []
+        if follow_up:
+            lines.append(f"*Dipahami sebagai: {query}*\n")
+        if level != MATCH_FOUND or other_topic:
+            why = ("Filter pedoman Anda berbeda dengan topik pertanyaan ini." if other_topic
+                   else "Saya tidak menemukan jawaban yang pasti di pedoman.")
+            lines.append(f"> **Belum tentu menjawab.** {why} Ini bagian yang paling mendekati; "
+                         "pastikan ke BAAK atau ketua program studi Anda.\n")
+        section = primary_chunk.get("section") or ""
+        place = f"Hal. {primary_chunk['page']}" if not section or section.startswith("Halaman") \
+            else f"*{section}*, Hal. {primary_chunk['page']}"
+        lines.append(f"Dari **{primary_chunk['source_doc']}** ({place}):\n")
+        if level == MATCH_FOUND:
+            lines.append(format_plain_text_to_markdown(trim_excerpt(primary_chunk["content"])))
+        else:
+            lines.append(excerpt_around(query, primary_chunk["content"]))
+
+        used = [(primary_chunk, primary_score)]
         extras = [
-            (ch, sc) for ch, sc in retrieved[1:3]
-            if sc >= max(0.15, primary_score * 0.65)
+            (ch, sc) for ch, sc in usable[1:3]
+            if sc >= max(0.15, primary_score * 0.65) and (dense or match_level(query, ch, sc) != MATCH_NONE)
         ]
-        if extras:
-            lines.append("\n### Informasi Pendukung Terkait")
+        if extras and level == MATCH_FOUND:
+            used += extras
+            lines.append("\n### Bagian lain yang terkait")
             for ch, sc in extras:
-                snippet = re.sub(r"\s+", " ", ch["content"]).strip()
+                snippet = re.sub(r"\s+", " ", trim_excerpt(ch["content"])).strip()
                 if len(snippet) > 360:
-                    snippet = snippet[:360].rsplit(" ", 1)[0] + "..."
+                    snippet = snippet[:360].rsplit(" ", 1)[0] + " …"
                 lines.append(f"- **{ch['source_doc']} (Hal. {ch['page']}):** {snippet}")
-        return "\n".join(lines)
+        return "\n".join(lines), used
 
 
 rag_service = RAGService()

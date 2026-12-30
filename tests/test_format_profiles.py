@@ -37,11 +37,11 @@ def test_admin_crud_profil_dan_pemakaian_di_checker(admin, new_client):
     # nama ganda ditolak
     r = admin.post("/admin/formats/save", data={"name": "Akuntansi Uji", "fonts_skripsi": "A", "fonts_magang": "A"},
                    follow_redirects=False)
-    assert "err=" in r.headers["location"]
+    assert r.status_code == 422 and "sudah dipakai profil lain" in r.text
     # validasi rentang
     r = admin.post("/admin/formats/save", data={"name": "Salah", "margin_left_cm": 99, "fonts_skripsi": "A",
                                                 "fonts_magang": "A"}, follow_redirects=False)
-    assert "err=" in r.headers["location"]
+    assert r.status_code == 422 and "Margin kiri harus berupa angka" in r.text
 
     mhs = new_client()
     register_user(mhs, "akt.uji@student.kwikkiangie.ac.id", "20240001").text

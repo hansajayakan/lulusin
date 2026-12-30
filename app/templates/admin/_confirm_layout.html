@@ -1,0 +1,22 @@
+{% extends "admin/_layout.html" %}
+{# Kerangka halaman konfirmasi. Tindakan baru dijalankan setelah tombol di halaman ini ditekan. #}
+{% block admin_content %}
+<div class="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+    <h1 class="text-lg font-bold text-slate-900 break-words">{% block confirm_title %}{% endblock %}</h1>
+    {% if confirm_error %}
+    <div role="alert" class="mt-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{{ confirm_error }}</div>
+    {% endif %}
+    <div class="mt-3 space-y-4 text-sm text-slate-700">{% block confirm_body %}{% endblock %}</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Cegah kirim ganda; tombol dipulihkan bila halaman dibuka lagi lewat tombol Kembali
+document.querySelectorAll('form[data-once]').forEach((f) => {
+    const btn = f.querySelector('button[type=submit]');
+    f.addEventListener('submit', () => { btn.disabled = true; });
+    window.addEventListener('pageshow', () => { btn.disabled = false; });
+});
+</script>
+{% endblock %}

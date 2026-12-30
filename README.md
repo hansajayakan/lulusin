@@ -93,9 +93,15 @@ Sistem hanya menerima login dan registrasi menggunakan email kampus **`@kwikkian
 > diterapkan otomatis saat server start (`app/migrations.py`); berkas SQL setara ada di `database/migrations/`
 > (`001` untuk email subdomain, `002` untuk fitur Admin).
 
-Akun demo otomatis tersedia saat aplikasi pertama kali dijalankan (nonaktifkan dengan `SEED_DEMO_USER=false` di server produksi):
-- **Email:** `51230144@kwikkiangie.ac.id`
-- **Password:** `Password123!`
+Akun demo **mati secara default**. Untuk keperluan demo, isi di `.env` lalu jalankan ulang server:
+```env
+SEED_DEMO_USER=true
+DEMO_USER_PASSWORD="kata-sandi-khusus-demo"
+```
+Akun fiktif `demo@kwikkiangie.ac.id` (peran Mahasiswa) akan dibuat dan kredensialnya tampil di halaman login.
+Kembalikan ke `false` dan jalankan ulang server untuk menonaktifkannya.
+
+Mengganti kata sandi akun Admin: `python scripts/create_admin.py email@kwikkiangie.ac.id --reset-password`
 
 Coba masukkan email di luar domain kampus (misal `hans@gmail.com`) saat login atau registrasi untuk memverifikasi pengujian Black-Box penolakan akses non-kampus.
 

@@ -1,16 +1,16 @@
 import json
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, Form, Query, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.auth import require_user
 from app.config import BASE_DIR, settings
 from app.database import get_db
-from app.models import ChatMessage, ChatSession, User
+from app.models import ChatMessage, ChatSession, GuidelineDocument, KnowledgeChunk, User
 from app.services.llm_guard import RateLimiter
-from app.services.rag_service import rag_service
+from app.services.rag_service import is_curated, rag_service, trim_excerpt
 
 chat_limiter = RateLimiter(settings.CHAT_RATE_LIMIT_PER_MIN)
 
@@ -83,6 +83,7 @@ async def chatbot_page(
             "llm_provider": settings.LLM_PROVIDER,
             "active_scope": active_session.topic_scope if active_session else "all",
             "max_message_chars": MAX_MESSAGE_CHARS,
+            "sources": rag_service.active_sources(),
         },
     )
 
@@ -124,11 +125,11 @@ async def send_chat_message(
 
     wait_s = chat_limiter.check(user.id)
     if wait_s:
-        # Status 200 agar HTMX tetap menampilkan pesan di area obrolan; pesan pengguna tidak disimpan
-        return HTMLResponse(
-            '<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">'
-            f"Terlalu banyak pesan dalam waktu singkat. Silakan tunggu sekitar {int(wait_s) + 1} detik, lalu kirim ulang pertanyaan Anda."
-            "</div>"
+        # Status 429: halaman menahan teks pertanyaan dan menampilkan hitung mundur (lihat chatbot.html)
+        seconds = int(wait_s) + 1
+        return JSONResponse(
+            {"detail": f"Terlalu banyak pesan dalam waktu singkat. Tunggu {seconds} detik, lalu kirim lagi."},
+            status_code=429, headers={"Retry-After": str(seconds)},
         )
 
     sess_obj = None
@@ -216,6 +217,46 @@ async def send_chat_message(
             "sessions": sessions,
             "active_session": sess_obj,
         },
+    )
+
+
+@router.get("/api/chat/source/{chunk_id}", response_class=HTMLResponse)
+async def chat_source(
+    chunk_id: int,
+    request: Request,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Isi potongan pedoman yang dirujuk sebuah jawaban, untuk dibaca langsung di percakapan."""
+    chunk = db.get(KnowledgeChunk, chunk_id)
+    guideline = db.get(GuidelineDocument, chunk.guideline_id) if chunk and chunk.guideline_id else None
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/chat_source.html",
+        context={
+            "chunk": chunk,
+            "text": trim_excerpt(chunk.content) if chunk else "",
+            "curated": bool(chunk) and is_curated({"id": chunk.chunk_uid}),
+            "archived": bool(chunk) and not chunk.is_active,
+            "pdf_id": guideline.id if guideline and guideline.stored_filename and guideline.status == "active" else None,
+        },
+    )
+
+
+@router.get("/pedoman/{guideline_id}/pdf")
+async def guideline_pdf(
+    guideline_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """PDF pedoman aktif yang diunggah Admin (pedoman bawaan tidak memiliki berkas PDF)."""
+    doc = db.get(GuidelineDocument, guideline_id)
+    path = settings.GUIDELINE_UPLOAD_DIR / doc.stored_filename if doc and doc.stored_filename else None
+    if not path or doc.status != "active" or not path.is_file():
+        raise HTTPException(status_code=404, detail="PDF pedoman ini tidak tersedia.")
+    return FileResponse(
+        path, media_type="application/pdf", filename=doc.original_filename or "pedoman.pdf",
+        content_disposition_type="inline",
     )
 
 

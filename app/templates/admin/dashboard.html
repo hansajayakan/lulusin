@@ -60,11 +60,11 @@
             {% for l in recent_logs %}
             <li class="py-2"><span class="font-semibold text-slate-800">{{ l.action }}</span>
                 <span class="text-slate-600">— {{ l.target }}</span>
-                <div class="text-slate-400">{{ l.admin_email }} • {{ l.created_at|wib }}</div></li>
+                <div class="text-slate-500">{{ l.admin_email }} • {{ l.created_at|wib }}</div></li>
             {% endfor %}
         </ul>
         {% else %}
-        <p class="text-xs text-slate-400 py-4 text-center">Belum ada aktivitas admin.</p>
+        <p class="text-xs text-slate-500 py-4 text-center">Belum ada aktivitas admin.</p>
         {% endif %}
     </div>
 </div>

@@ -39,7 +39,7 @@
                     </a>
                     <a href="/chatbot"
                         class="px-3.5 py-2 rounded-lg text-sm font-medium transition {{ 'bg-ibikkg-700 text-white' if active_nav == 'chatbot' else 'text-slate-200 hover:bg-ibikkg-800' }}">
-                        Chatbot RAG SOP
+                        Chatbot SOP
                     </a>
                     <a href="/checker"
                         class="px-3.5 py-2 rounded-lg text-sm font-medium transition {{ 'bg-ibikkg-700 text-white' if active_nav == 'checker' else 'text-slate-200 hover:bg-ibikkg-800' }}">
@@ -73,7 +73,7 @@
                 class="px-3 py-1.5 rounded-md {{ 'bg-ibikkg-700 text-white' if active_nav == 'dashboard' else 'text-slate-300' }}">Dashboard</a>
             <a href="/chatbot"
                 class="px-3 py-1.5 rounded-md {{ 'bg-ibikkg-700 text-white' if active_nav == 'chatbot' else 'text-slate-300' }}">Chatbot
-                RAG</a>
+                SOP</a>
             <a href="/checker"
                 class="px-3 py-1.5 rounded-md {{ 'bg-ibikkg-700 text-white' if active_nav == 'checker' else 'text-slate-300' }}">Doc
                 Checker</a>
@@ -92,22 +92,28 @@
     <footer class="border-t border-slate-200 bg-white py-4 text-center text-xs text-slate-500 no-print">
         &copy; 2026 Lulusin — Sistem Cerdas Pendukung Administrasi Magang &amp; Tugas Akhir, Program Studi Teknik
         Informatika, IBI Kwik Kian Gie.
+        <a href="/cara-kerja" class="font-semibold text-ibikkg-700 underline">Cara kerja</a>
     </footer>
 
-    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm p-3.5 rounded-xl bg-red-600 text-white text-sm shadow-lg no-print"></div>
+    <div id="toast" role="alert" class="fixed bottom-4 right-4 z-50 hidden max-w-sm p-3.5 rounded-xl bg-red-600 text-white text-sm shadow-lg no-print"></div>
     <script>
         // Galat HTTP (403/404/5xx) pada request HTMX tidak di-swap oleh HTMX; tampilkan sebagai notifikasi
-        document.body.addEventListener('htmx:responseError', (e) => {
+        let toastTimer = null;
+        function showToast(msg) {
             const t = document.getElementById('toast');
+            clearTimeout(toastTimer);
+            // Tampilkan dulu, baru isi: perubahan di dalam elemen tersembunyi tidak dibacakan pembaca layar
+            t.textContent = ''; t.classList.remove('hidden');
+            requestAnimationFrame(() => { t.textContent = msg; });
+            toastTimer = setTimeout(() => t.classList.add('hidden'), 6000);
+        }
+        document.body.addEventListener('htmx:responseError', (e) => {
             let msg = 'Terjadi kesalahan (' + e.detail.xhr.status + ').';
             try { const d = JSON.parse(e.detail.xhr.responseText); if (d.detail) msg = d.detail; } catch (_) {}
-            t.textContent = msg; t.classList.remove('hidden');
-            setTimeout(() => t.classList.add('hidden'), 6000);
+            showToast(msg);
         });
         document.body.addEventListener('htmx:sendError', () => {
-            const t = document.getElementById('toast');
-            t.textContent = 'Tidak dapat terhubung ke server. Periksa koneksi Anda.'; t.classList.remove('hidden');
-            setTimeout(() => t.classList.add('hidden'), 6000);
+            showToast('Tidak dapat terhubung ke server. Periksa koneksi Anda.');
         });
     </script>
     {% block scripts %}{% endblock %}

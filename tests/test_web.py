@@ -54,7 +54,7 @@ def test_pesan_validasi_bahasa_indonesia(client):
 
 
 def test_login_demo_dan_halaman(client):
-    r = client.post("/api/auth/login", data={"email": "51230144@kwikkiangie.ac.id", "password": "Password123!"},
+    r = client.post("/api/auth/login", data={"email": "demo@kwikkiangie.ac.id", "password": "SandiDemo123"},
                     headers={"HX-Request": "true"})
     assert r.headers.get("HX-Redirect") == "/dashboard"
     for path in ("/dashboard", "/chatbot", "/checker"):
@@ -64,7 +64,7 @@ def test_login_demo_dan_halaman(client):
 def test_chat_dan_checker_end_to_end(client):
     r = client.post("/api/chat/send", data={"message": "Apa syarat pendaftaran sidang skripsi?", "topic_scope": "skripsi"},
                     headers={"HX-Request": "true"})
-    assert r.status_code == 200 and "Asisten RAG" in r.text and 'id="chat-session-list"' in r.text
+    assert r.status_code == 200 and "Asisten Lulusin" in r.text and 'id="chat-session-list"' in r.text
     r = client.post("/api/chat/send", data={"message": "halo", "topic_scope": "x" * 100},
                     headers={"HX-Request": "true"})
     assert r.status_code == 200
@@ -105,8 +105,8 @@ def test_htmx_tanpa_login_diarahkan_ke_login(client):
 
 def test_pembatasan_brute_force_login(client):
     for _ in range(5):
-        client.post("/api/auth/login", data={"email": "51230144@kwikkiangie.ac.id", "password": "salah"})
-    r = client.post("/api/auth/login", data={"email": "51230144@kwikkiangie.ac.id", "password": "Password123!"})
+        client.post("/api/auth/login", data={"email": "demo@kwikkiangie.ac.id", "password": "salah"})
+    r = client.post("/api/auth/login", data={"email": "demo@kwikkiangie.ac.id", "password": "SandiDemo123"})
     assert "Terlalu banyak percobaan" in r.text
 
 

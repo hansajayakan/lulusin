@@ -33,7 +33,7 @@ Copy-Item -Recurse -Force simta_ai_ibikkg_lama\knowledge_base\* simta_ai_ibikkg\
 Biarkan semua isi lama (terutama `SECRET_KEY`, `GEMINI_API_KEY`). Tambahkan/ubah:
 ```env
 APP_NAME="Lulusin"
-ADMIN_EMAIL="51230144@kwikkiangie.ac.id"
+ADMIN_EMAIL="email-anda@kwikkiangie.ac.id"
 ```
 Akun dengan email di `ADMIN_EMAIL` otomatis dijadikan **Admin** saat server start (kata sandinya tidak berubah).
 Opsional untuk server produksi: `COOKIE_SECURE=true` (bila HTTPS) dan `SEED_DEMO_USER=false`.
@@ -48,7 +48,7 @@ Log yang benar memuat tiga baris ini (hanya pada start pertama):
 ```
 [Migrasi] Skema diperbarui: knowledge_chunks.guideline_id, knowledge_chunks.is_active
 [Pedoman] 2 pedoman bawaan dibentuk dari 196 chunk.
-[Admin] Akun 51230144@kwikkiangie.ac.id dijadikan Admin.
+[Admin] Akun email-anda@kwikkiangie.ac.id dijadikan Admin.
 ```
 
 ## 6. Pastikan data lama masih ada

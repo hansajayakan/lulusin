@@ -14,9 +14,9 @@
         {% for l in logs %}
         <tr><td class="px-4 py-2.5 whitespace-nowrap">{{ l.created_at|wib }}</td><td class="px-4 py-2.5">{{ l.admin_email }}</td>
             <td class="px-4 py-2.5 font-semibold">{{ l.action }}</td><td class="px-4 py-2.5">{{ l.target }}</td>
-            <td class="px-4 py-2.5 text-slate-500 max-w-md break-words">{{ l.detail or '' }}</td><td class="px-4 py-2.5 text-slate-400">{{ l.ip_address or '' }}</td></tr>
+            <td class="px-4 py-2.5 text-slate-500 max-w-md break-words">{{ l.detail or '' }}</td><td class="px-4 py-2.5 text-slate-500">{{ l.ip_address or '' }}</td></tr>
         {% else %}
-        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada catatan.</td></tr>
+        <tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">Belum ada catatan.</td></tr>
         {% endfor %}
         </tbody>
     </table>

@@ -4,7 +4,6 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from urllib.parse import urlsplit
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 from app.auth import (
     LoginRequired,
@@ -21,8 +20,9 @@ from app.migrations import ensure_schema
 from app.routers import admin_router, auth_router, chat_router, checker_router
 from app.services.guideline_service import bootstrap_builtin_guidelines
 from app.services.format_profile_service import bootstrap_default_profile
-from app.services.doc_checker_service import doc_checker_service
+from app.services.doc_checker_service import SCORE_RULES, doc_checker_service, score_breakdown
 from app.services.rag_service import rag_service
+from app.templating import templates
 
 
 @asynccontextmanager
@@ -108,13 +108,12 @@ async def security_headers(request: Request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    if request.url.path.startswith("/api/") or request.url.path in ("/dashboard", "/chatbot", "/checker") or request.url.path.startswith("/admin"):
+    if request.url.path.startswith(("/api/", "/checker/")) or request.url.path in ("/dashboard", "/chatbot", "/checker") or request.url.path.startswith("/admin"):
         response.headers.setdefault("Cache-Control", "no-store")
     return response
 
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "app" / "static")), name="static")
-templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
 # Daftarkan seluruh router
 app.include_router(auth_router.router)
@@ -173,7 +172,32 @@ async def dashboard(
             "avg_score": avg_score,
             "recent_checks": recent_checks,
             "recent_sessions": recent_sessions,
-            "knowledge_count": len(rag_service.chunks),
+            "active_guidelines": len(rag_service.active_sources()),
+        },
+    )
+
+
+PROVIDER_LABELS = {"gemini": "Google Gemini", "openai": "layanan AI yang kompatibel dengan OpenAI", "ollama": "Ollama (di server sendiri)"}
+
+
+@app.get("/cara-kerja", response_class=HTMLResponse)
+async def cara_kerja(request: Request, user=Depends(get_optional_user)):
+    """Penjelasan metode untuk pengguna; terbuka tanpa login karena ditautkan dari halaman masuk."""
+    provider = (settings.LLM_PROVIDER or "").lower()
+    ready = {"gemini": bool(settings.GEMINI_API_KEY), "openai": bool(settings.OPENAI_API_KEY)}.get(provider, True)
+    return templates.TemplateResponse(
+        request=request,
+        name="cara_kerja.html",
+        context={
+            "user": user,
+            "active_nav": "",
+            "app_name": settings.APP_NAME,
+            "sources": rag_service.active_sources(),
+            "chunk_count": len(rag_service.chunks),
+            "provider_label": PROVIDER_LABELS.get(provider if ready else "", "kutipan langsung, tanpa model bahasa"),
+            "kbbi_thousands": round(len(doc_checker_service.kbbi_lemmas) / 1000),
+            # Diambil dari aturan yang dipakai pemeriksa, sehingga penjelasannya tidak bisa berbeda
+            "score_parts": score_breakdown({key: 0 for key, *_ in SCORE_RULES}),
         },
     )
 

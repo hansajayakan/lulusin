@@ -1,0 +1,6 @@
+{% set label, tone = {
+    'belum': ('Belum siap', 'bg-red-100 text-red-700'),
+    'tinjau': ('Tinjau dulu', 'bg-amber-100 text-amber-800'),
+    'lolos': ('Lolos', 'bg-emerald-100 text-emerald-800'),
+}[check.print_status] %}
+<span class="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 {{ tone }}">{{ label }}</span>

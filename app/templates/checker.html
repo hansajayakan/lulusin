@@ -5,11 +5,11 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Panel Unggah & Riwayat -->
-        <aside class="lg:col-span-4 space-y-5 no-print">
+        <aside class="lg:col-span-4 min-w-0 space-y-5 no-print">
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <h1 class="font-bold text-slate-900 text-lg">Document Quality Checker</h1>
                 <p class="text-xs text-slate-500 mt-1">
-                    Pindai draf Laporan Magang atau Naskah Skripsi (<code>.docx</code>) sebelum dicetak menggunakan parsing XML (<code>python-docx</code>) &amp; Rule-Based NLP.
+                    Pindai draf Laporan Magang atau Naskah Skripsi (<code>.docx</code>) sebelum dicetak: kertas, margin, font, spasi, ejaan, dan istilah asing. <a href="/cara-kerja#checker" class="font-semibold text-ibikkg-700 underline">Cara kerja</a>
                 </p>
 
                 <form hx-post="/api/checker/analyze"
@@ -19,23 +19,23 @@
                       hx-indicator="#checker-loading"
                       hx-disabled-elt="find button[type='submit']"
                       class="mt-5 space-y-4">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jenis Dokumen Pedoman</label>
+                    <fieldset class="min-w-0">
+                        <legend class="block text-xs font-semibold text-slate-700 mb-1.5">Jenis Dokumen Pedoman</legend>
                         <div class="grid grid-cols-2 gap-2">
                             <label class="cursor-pointer">
                                 <input type="radio" name="doc_type" value="skripsi" checked class="peer sr-only" />
-                                <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-ibikkg-800 peer-checked:bg-ibikkg-100/60 text-center text-xs font-semibold transition">
-                                    Skripsi (Prodi TI)
+                                <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-ibikkg-800 peer-checked:bg-ibikkg-100/60 peer-focus-visible:ring-2 peer-focus-visible:ring-ibikkg-700 peer-focus-visible:ring-offset-2 text-center text-xs font-semibold transition">
+                                    Skripsi
                                 </div>
                             </label>
                             <label class="cursor-pointer">
                                 <input type="radio" name="doc_type" value="magang" class="peer sr-only" />
-                                <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-ibikkg-800 peer-checked:bg-ibikkg-100/60 text-center text-xs font-semibold transition">
+                                <div class="p-2.5 rounded-xl border border-slate-200 peer-checked:border-ibikkg-800 peer-checked:bg-ibikkg-100/60 peer-focus-visible:ring-2 peer-focus-visible:ring-ibikkg-700 peer-focus-visible:ring-offset-2 text-center text-xs font-semibold transition">
                                     Laporan Magang
                                 </div>
                             </label>
                         </div>
-                    </div>
+                    </fieldset>
 
                     <div>
                         <label for="profile_id" class="block text-xs font-semibold text-slate-700 mb-1.5">Standar Format (Jurusan)</label>
@@ -46,13 +46,14 @@
                             <option value="{{ p.id }}" {{ 'selected' if selected_profile and p.id == selected_profile.id }}>{{ p.name }}</option>
                             {% endfor %}
                         </select>
+                        <div id="standard-notice" role="status">{% include "partials/checker_prodi_notice.html" %}</div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Unggah File Microsoft Word (.docx)</label>
-                        <input type="file" name="file" accept=".docx" required
+                        <label for="checker-file" class="block text-xs font-semibold text-slate-700 mb-1.5">Unggah File Microsoft Word (.docx)</label>
+                        <input id="checker-file" aria-describedby="checker-file-hint" type="file" name="file" accept=".docx" required
                                class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-ibikkg-100 file:text-ibikkg-900 hover:file:bg-ibikkg-700 hover:file:text-white border border-dashed border-slate-300 rounded-xl p-3 cursor-pointer" />
-                        <p class="mt-1 text-[11px] text-slate-400">Maksimal 15 MB. Format wajib <code>.docx</code>.</p>
+                        <p id="checker-file-hint" class="mt-1 text-[11px] text-slate-500">Maksimal 15 MB. Format wajib <code>.docx</code>.</p>
                     </div>
 
                     <button type="submit"
@@ -68,7 +69,7 @@
             </div>
 
             <!-- Riwayat Pemeriksaan -->
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5" hx-sync="this:replace">
                 <h2 class="font-bold text-slate-800 text-sm mb-3">Riwayat Pemeriksaan Anda</h2>
                 <div id="checker-history">
                 {% include "partials/checker_history.html" %}
@@ -77,23 +78,94 @@
         </aside>
 
         <!-- Area Hasil HTMX -->
-        <section id="checker-result-area" class="lg:col-span-8">
+        <section id="checker-result-area" class="lg:col-span-8 min-w-0 checker-result-area"
+                 aria-label="Hasil pemeriksaan" hx-history="false">
+            {% if report %}
+            {% include "partials/checker_result.html" %}
+            {% else %}
             <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-12 text-center">
                 <div class="w-14 h-14 mx-auto rounded-2xl bg-ibikkg-100 text-ibikkg-900 font-bold text-xl flex items-center justify-center mb-3">
                     DOCX
                 </div>
                 <h2 class="font-bold text-slate-800 text-base">Belum Ada Hasil Pemindaian</h2>
                 <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                    Pilih jenis dokumen (Skripsi TI atau Laporan Magang) lalu unggah berkas <code>.docx</code> di panel kiri untuk menampilkan hasil analisis XML dan Tabel Catatan Revisi Otomatis.
+                    Pilih jenis dokumen (Skripsi atau Laporan Magang) lalu unggah berkas <code>.docx</code> untuk melihat hasil pemeriksaan dan daftar yang perlu diperbaiki.
                 </p>
             </div>
+            {% endif %}
         </section>
+        <div id="checker-status" role="status" class="sr-only"></div>
+        <div id="copy-status" role="status" class="sr-only"></div>
     </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+// Tombol Kembali/Maju memuat ulang halaman dari server. Isi dokumen mahasiswa tidak disimpan di
+// localStorage (lihat hx-history="false"), dan sesi yang sudah habis tetap diarahkan ke login.
+htmx.config.refreshOnHistoryMiss = true;
+
+// Di HP area hasil berada jauh di bawah form: bawa layar dan fokus ke judul hasil atau pesan galat.
+function revealResult() {
+    const area = document.getElementById('checker-result-area');
+    const target = area.querySelector('[data-result-focus]');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    area.scrollIntoView({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+}
+document.body.addEventListener('htmx:afterSettle', (e) => {
+    if (e.detail.target && e.detail.target.id === 'checker-result-area') revealResult();
+});
+// Pembaca layar tidak melihat ikon berputar di tombol. Hasil atau galatnya sendiri menerima fokus.
+const uploadForm = document.querySelector('form[hx-post="/api/checker/analyze"]');
+const checkerStatus = document.getElementById('checker-status');
+uploadForm.addEventListener('htmx:beforeRequest', () => { checkerStatus.textContent = 'Sedang memeriksa dokumen. Mohon tunggu.'; });
+uploadForm.addEventListener('htmx:afterRequest', () => { checkerStatus.textContent = ''; });
+// Tautan langsung ke hasil (bukan refresh: posisi gulir saat refresh dipulihkan browser)
+{% if report %}
+window.addEventListener('load', () => {
+    const nav = performance.getEntriesByType('navigation')[0];
+    if (!nav || nav.type === 'navigate') revealResult();
+});
+{% endif %}
+
+// Salin potongan teks untuk kotak Ctrl+F di Word. navigator.clipboard hanya ada di HTTPS/localhost,
+// jadi situs yang memakai HTTP biasa memerlukan cara lama.
+async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+        try { await navigator.clipboard.writeText(text); return true; } catch (_) { /* coba cara lama */ }
+    }
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(box);
+    box.focus({ preventScroll: true });
+    box.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) { /* ditangani pemanggil */ }
+    box.remove();
+    return ok;
+}
+document.body.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy-text]');
+    if (!btn) return;
+    const ok = await copyText(btn.dataset.copyText);
+    btn.focus({ preventScroll: true });
+    btn.textContent = ok ? 'Tersalin' : 'Gagal menyalin';
+    document.getElementById('copy-status').textContent = ok
+        ? 'Teks tersalin. Tempel di kotak Ctrl+F di Word.'
+        : 'Teks gagal disalin. Salin kutipannya secara manual.';
+    clearTimeout(btn.copyTimer);
+    btn.copyTimer = setTimeout(() => { btn.textContent = 'Salin untuk Ctrl+F'; }, 2500);
+});
+// Laporan cetak harus ikut memuat daftar yang tidak diperiksa
+window.addEventListener('beforeprint', () => {
+    const list = document.getElementById('belum-diperiksa');
+    if (list) list.open = true;
+});
+
 function filterIssues(cat) {
     document.querySelectorAll('.issue-row').forEach(row => {
         if (cat === 'ALL' || row.dataset.category === cat) {
