@@ -16,8 +16,8 @@ class Settings(BaseSettings):
 
     # Keamanan sesi & akun demo
     COOKIE_SECURE: bool = False          # set True saat aplikasi di-deploy dengan HTTPS
-    SEED_DEMO_USER: bool = True          # set False di server produksi
-    DEMO_USER_PASSWORD: str = "Password123!"
+    SEED_DEMO_USER: bool = False         # True hanya untuk demo; kredensialnya tampil di halaman login
+    DEMO_USER_PASSWORD: str = ""         # wajib diisi bila SEED_DEMO_USER aktif
     LOGIN_MAX_ATTEMPTS: int = 5          # batas gagal login sebelum dikunci sementara
     LOGIN_LOCK_MINUTES: int = 15
 

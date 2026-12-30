@@ -54,7 +54,7 @@ def test_pesan_validasi_bahasa_indonesia(client):
 
 
 def test_login_demo_dan_halaman(client):
-    r = client.post("/api/auth/login", data={"email": "51230144@kwikkiangie.ac.id", "password": "Password123!"},
+    r = client.post("/api/auth/login", data={"email": "demo@kwikkiangie.ac.id", "password": "SandiDemo123"},
                     headers={"HX-Request": "true"})
     assert r.headers.get("HX-Redirect") == "/dashboard"
     for path in ("/dashboard", "/chatbot", "/checker"):
@@ -105,8 +105,8 @@ def test_htmx_tanpa_login_diarahkan_ke_login(client):
 
 def test_pembatasan_brute_force_login(client):
     for _ in range(5):
-        client.post("/api/auth/login", data={"email": "51230144@kwikkiangie.ac.id", "password": "salah"})
-    r = client.post("/api/auth/login", data={"email": "51230144@kwikkiangie.ac.id", "password": "Password123!"})
+        client.post("/api/auth/login", data={"email": "demo@kwikkiangie.ac.id", "password": "salah"})
+    r = client.post("/api/auth/login", data={"email": "demo@kwikkiangie.ac.id", "password": "SandiDemo123"})
     assert "Terlalu banyak percobaan" in r.text
 
 

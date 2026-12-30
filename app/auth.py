@@ -22,6 +22,10 @@ SESSION_MAX_AGE = 60 * 60 * 12  # 12 jam
 serializer = URLSafeTimedSerializer(settings.SECRET_KEY, salt="lulusin-session-v2")
 
 
+DEMO_NIM = "DEMO-0001"
+OLD_DEMO_PASSWORD = "Password123!"  # pernah tampil di halaman login dan README
+
+
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 200_000)
@@ -207,8 +211,14 @@ def seed_admin(db: Session) -> None:
     if not is_campus_email(email):
         print(f"[PERINGATAN] ADMIN_EMAIL '{email}' bukan email kampus yang diizinkan; diabaikan.")
         return
+    if email == demo_email():
+        print("[PERINGATAN] ADMIN_EMAIL tidak boleh memakai akun demo; diabaikan.")
+        return
     user = db.query(User).filter(User.email == email).first()
     if user:
+        if any(verify_password(p, user.password_hash) for p in {OLD_DEMO_PASSWORD, settings.DEMO_USER_PASSWORD} if p):
+            print(f"[PERINGATAN] Akun Admin {email} masih memakai kata sandi demo yang diketahui umum. "
+                  f"Segera ganti: python scripts/create_admin.py {email} --reset-password")
         if user.role != "admin" or not user.is_active:
             user.role, user.is_active = "admin", True
             db.commit()
@@ -229,26 +239,43 @@ def seed_admin(db: Session) -> None:
 
 def demo_email() -> str:
     primary = settings.ALLOWED_EMAIL_DOMAIN.split(",")[0].strip().lstrip("@")
-    return f"51230144@{primary}"
+    return f"demo@{primary}"
+
+
+def demo_user(db: Session) -> Optional[User]:
+    return db.query(User).filter(User.email == demo_email(), User.nim == DEMO_NIM).first()
+
+
+def demo_login_visible(db: Session) -> bool:
+    """Kredensial demo hanya tampil bila akunnya benar-benar bisa dipakai dan bukan akun berhak lebih."""
+    if not (settings.SEED_DEMO_USER and settings.DEMO_USER_PASSWORD):
+        return False
+    user = demo_user(db)
+    return bool(user and user.is_active and user.role == "mahasiswa")
 
 
 def seed_demo_user(db: Session) -> None:
-    if not settings.SEED_DEMO_USER:
+    """Menyiapkan akun demo fiktif bila diaktifkan; bila tidak, akun demo yang pernah dibuat ditutup."""
+    user = demo_user(db)
+    enabled = settings.SEED_DEMO_USER and bool(settings.DEMO_USER_PASSWORD)
+    if settings.SEED_DEMO_USER and not enabled:
+        print("[PERINGATAN] SEED_DEMO_USER aktif tetapi DEMO_USER_PASSWORD kosong; akun demo tidak dibuka.")
+    if not enabled:
+        if user and user.is_active:
+            user.is_active = False
+            db.commit()
+            revoke_user_sessions(db, user.id, "akun_dinonaktifkan")
+            print("[Demo] Akun demo dinonaktifkan.")
         return
-    demo_email_addr = demo_email()
-    if db.query(User).filter(User.nim == "51230144").first():
-        return
-    existing = db.query(User).filter(User.email == demo_email_addr).first()
-    if not existing:
-        user = User(
-            email=demo_email_addr,
-            full_name="Hans Pramudya",
-            nim="51230144",
-            program_studi="Teknik Informatika",
-            role="mahasiswa",
-            password_hash=hash_password(settings.DEMO_USER_PASSWORD),
-            is_active=True,
-            created_at=datetime.now(timezone.utc),
-        )
+    if user is None:
+        if db.query(User).filter((User.email == demo_email()) | (User.nim == DEMO_NIM)).first():
+            print("[PERINGATAN] Email atau NIM akun demo sudah dipakai akun lain; akun demo tidak dibuat.")
+            return
+        user = User(email=demo_email(), full_name="Mahasiswa Demo", nim=DEMO_NIM,
+                    program_studi="Teknik Informatika", password_hash="", created_at=_utcnow())
         db.add(user)
-        db.commit()
+    # Sandi demo diketahui umum, jadi akun ini selalu dikembalikan menjadi mahasiswa biasa
+    user.role, user.is_active = "mahasiswa", True
+    if not user.password_hash or not verify_password(settings.DEMO_USER_PASSWORD, user.password_hash):
+        user.password_hash = hash_password(settings.DEMO_USER_PASSWORD)
+    db.commit()

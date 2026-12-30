@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth import (
     clear_session_cookie,
     demo_email,
+    demo_login_visible,
     get_optional_user,
     hash_password,
     login_lock_remaining,
@@ -82,7 +83,7 @@ def _login_redirect(request: Request, user: User, db: Session) -> Response:
 
 
 @router.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request, user=Depends(get_optional_user)):
+async def login_page(request: Request, user=Depends(get_optional_user), db: Session = Depends(get_db)):
     if user:
         return RedirectResponse(url="/dashboard", status_code=303)
     domains = allowed_email_domains()
@@ -95,7 +96,7 @@ async def login_page(request: Request, user=Depends(get_optional_user)):
             "allowed_domain_label": allowed_domain_label(),
             "program_studi_options": PROGRAM_STUDI_OPTIONS,
             "role_options": [(r, ROLE_LABELS[r]) for r in SELF_REGISTER_ROLES],
-            "show_demo": settings.SEED_DEMO_USER,
+            "show_demo": demo_login_visible(db),
             "demo_email": demo_email(),
             "demo_password": settings.DEMO_USER_PASSWORD,
             "mode": "login",
