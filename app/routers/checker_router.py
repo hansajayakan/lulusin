@@ -19,22 +19,21 @@ from app.services.doc_checker_service import (
     group_issues,
     score_breakdown,
 )
+from app.services.revision_view_service import revision_view, standard_figure
 from app.templating import templates
 
 router = APIRouter(tags=["Automatic Document Quality Checker"])
 
 MAX_UPLOAD_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
 MAX_DB_INT = 2**31 - 1  # id di luar rentang INTEGER membuat query gagal (500) alih-alih 404
-# Versi lama berhenti mencatat setelah sekian temuan (lihat _report_from_row)
+# Versi lama berhenti mencatat setelah sekian temuan (lihat report_from_row)
 LEGACY_FONT_CAP, LEGACY_SPACING_CAP = 35, 25
 MAX_UNCOMPRESSED_BYTES = 250 * 1024 * 1024  # proteksi "zip bomb" (.docx adalah arsip ZIP)
 
 
 def _error_box(message_html: str) -> HTMLResponse:
     return HTMLResponse(
-        '<div role="alert" tabindex="-1" data-result-focus '
-        'class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">'
-        f"{message_html}</div>"
+        f'<div role="alert" tabindex="-1" data-result-focus class="pesan-galat">{message_html}</div>'
     )
 
 
@@ -86,7 +85,7 @@ def _get_own_check(db: Session, user: User, check_id: int) -> DocumentCheck:
     return check_row
 
 
-def _report_from_row(row: DocumentCheck) -> dict:
+def report_from_row(row: DocumentCheck) -> dict:
     """Satu-satunya sumber data laporan, sehingga hasil baru, riwayat, dan refresh selalu sama."""
     summary = json.loads(row.summary_json) if row.summary_json else {}
     issues = [
@@ -104,6 +103,8 @@ def _report_from_row(row: DocumentCheck) -> dict:
     standard = summary.get("standard")  # kosong pada hasil dari versi lama
     spacing = sum(1 for i in issues if i["found_value"].startswith("Spasi baris:"))
     fonts = sum(1 for i in issues if i["category"] == "Font & Spasi") - spacing
+    rows = group_issues(issues)
+    sections = summary.get("sections", [])
     return {
         "filename": row.filename,
         "doc_type": row.doc_type,
@@ -123,12 +124,22 @@ def _report_from_row(row: DocumentCheck) -> dict:
             "typo_issues": row.typo_issues, "italic_issues": row.italic_issues,
         }),
         "default_font": summary.get("default_font", "N/A"),
-        "sections": summary.get("sections", []),
+        "sections": sections,
         "standard": standard,
         "prodi_notice": summary.get("prodi_notice"),
         "maybe_truncated": not standard and (fonts >= LEGACY_FONT_CAP or spacing >= LEGACY_SPACING_CAP),
-        "rows": group_issues(issues),
+        "rows": rows,
+        "view": revision_view(rows, sections, {
+            "Tata Letak": row.layout_issues, "Font & Spasi": row.font_spacing_issues,
+            "Typo KBBI": row.typo_issues, "Istilah Asing": row.italic_issues,
+        }),
     }
+
+
+def profile_figure(p: FormatProfile | None) -> dict | None:
+    """Gambar halaman untuk standar yang dipilih."""
+    return p and standard_figure({"left": p.margin_left_cm, "right": p.margin_right_cm,
+                                  "top": p.margin_top_cm, "bottom": p.margin_bottom_cm})
 
 
 def _render_checker_page(request: Request, db: Session, user: User, check_row: DocumentCheck | None = None):
@@ -140,10 +151,11 @@ def _render_checker_page(request: Request, db: Session, user: User, check_row: D
         "history": _recent_checks(db, user),
         "profiles": fps.active_profiles(db),
         "selected_profile": selected,
+        "standard_page": profile_figure(selected),
         "prodi_notice": fps.prodi_notice(db, selected, user.program_studi),
     }
     if check_row:
-        context |= {"check_id": check_row.id, "report": _report_from_row(check_row)}
+        context |= {"check_id": check_row.id, "report": report_from_row(check_row)}
     return templates.TemplateResponse(request=request, name="checker.html", context=context)
 
 
@@ -178,7 +190,7 @@ async def profile_summary(
         raise HTTPException(status_code=404, detail="Profil standar tidak ditemukan.")
     return templates.TemplateResponse(
         request=request, name="partials/checker_standard.html",
-        context={"p": prof, "oob_notice": True, "prodi_notice": fps.prodi_notice(db, prof, user.program_studi)},
+        context={"p": prof, "standard_page": profile_figure(prof), "oob_notice": True, "prodi_notice": fps.prodi_notice(db, prof, user.program_studi)},
     )
 
 
@@ -289,7 +301,7 @@ async def analyze_document(
         name="partials/checker_result.html",
         context={
             "check_id": check_row.id,
-            "report": _report_from_row(check_row),
+            "report": report_from_row(check_row),
             "history": _recent_checks(db, user),
             "oob_history": True,
         },
@@ -308,7 +320,7 @@ async def load_previous_check(
     return templates.TemplateResponse(
         request=request,
         name="partials/checker_result.html",
-        context={"check_id": check_row.id, "report": _report_from_row(check_row)},
+        context={"check_id": check_row.id, "report": report_from_row(check_row)},
         headers={"HX-Push-Url": f"/checker/{check_row.id}"},
     )
 

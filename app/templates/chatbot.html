@@ -250,6 +250,15 @@
     window.addEventListener('DOMContentLoaded', () => {
         renderAllMarkdown();
         chatBox.scrollTop = chatBox.scrollHeight;
+        // Pertanyaan yang diketik di dashboard: dikirim sebagai sesi baru
+        const asked = sessionStorage.getItem('tanya');
+        sessionStorage.removeItem('tanya');
+        if (asked) {
+            chatBox.replaceChildren();
+            document.getElementById('active-session-id').value = '';
+            chatInput.value = asked;
+            chatForm.requestSubmit();
+        }
     });
 
     // Setelah jawaban baru disisipkan: render Markdown, lalu gulir ke awal pertanyaan agar jawaban terbaca dari atas

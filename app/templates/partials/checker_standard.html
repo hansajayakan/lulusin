@@ -1,8 +1,13 @@
-<div class="font-bold text-slate-800 mb-1">Acuan standar: {{ p.name }}</div>
-{% if p.description %}<div class="text-slate-500">{{ p.description }}</div>{% endif %}
-<div>• Kertas: A4 (21 &times; 29,7 cm)</div>
-<div>• Margin: Kiri {{ p.margin_left_cm | angka }} cm; Kanan {{ p.margin_right_cm | angka }} cm; Atas {{ p.margin_top_cm | angka }} cm; Bawah {{ p.margin_bottom_cm | angka }} cm (&plusmn;{{ p.tolerance_cm | angka }} cm)</div>
-<div>• Font: {{ p.fonts_magang }} (magang); {{ p.fonts_skripsi }} (skripsi), {{ p.font_size_pt | angka }} pt</div>
-<div>• Spasi: {{ p.line_spacing | angka }} spasi (isi utama)</div>
-<div>• Bahasa: Ejaan baku KBBI &amp; <em>Italic</em> istilah asing</div>
+{% from "partials/naskah_lembar.html" import lembar %}
+{% call lembar(standard_page, standar=True) %}
+<dl class="isi-standar">
+    <div><dt>Kertas</dt><dd>A4 (21 &times; 29,7 cm)</dd></div>
+    <div><dt>Huruf skripsi</dt><dd>{{ p.fonts_skripsi }}</dd></div>
+    <div><dt>Huruf laporan magang</dt><dd>{{ p.fonts_magang }}</dd></div>
+    <div><dt>Ukuran huruf</dt><dd>{{ p.font_size_pt | angka }} pt</dd></div>
+    <div><dt>Spasi baris isi</dt><dd>{{ p.line_spacing | angka }} spasi</dd></div>
+    <div><dt>Istilah asing</dt><dd><em>dicetak miring</em></dd></div>
+</dl>
+{% endcall %}
+<p class="bantu">Acuan standar: {{ p.name }}, selisih margin yang diterima &plusmn;{{ p.tolerance_cm | angka }} cm.{% if p.description %} {{ p.description }}{% endif %}</p>
 {% if oob_notice %}<div id="standard-notice" hx-swap-oob="innerHTML">{% include "partials/checker_prodi_notice.html" %}</div>{% endif %}

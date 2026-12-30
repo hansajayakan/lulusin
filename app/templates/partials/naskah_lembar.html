@@ -1,0 +1,43 @@
+{# Gambar halaman berskala. figure: ukuran dalam cm; excerpts: kutipan temuan (opsional); caller: isi pengganti. #}
+{% macro lembar(figure, excerpts=[], label='', standar=False) %}
+{% set sesuai = not figure.wrong and figure.paper_ok %}
+<div class="bingkai" {% if label %}role="img" aria-label="{{ label }}"{% elif not caller %}aria-hidden="true"{% endif %}>
+    <div class="lembar" style="--lebar:{{ figure.box[0] }};--tinggi:{{ figure.box[1] }}">
+        <div class="kertas" style="--w:{{ figure.width }};--h:{{ figure.height }}">
+            {% for w in figure.wrong %}
+            {% if w.std is not none %}
+            <div class="selisih {{ w.side }}" data-n="{{ w.n or '' }}" style="--p:{{ w.from }};--s:{{ w.size }}"></div>
+            <div class="garis std {{ w.side }}" style="--p:{{ w.std_at }}"></div>
+            {% endif %}
+            <div class="garis {{ w.side }}" style="--p:{{ w.at }}"></div>
+            {% endfor %}
+            {% set m = figure.margins %}
+            <div class="ruang {{ 'standar' if sesuai }} {{ 'teks' if not standar }}" style="--ml:{{ m.left }};--mr:{{ m.right }};--mt:{{ m.top }};--mb:{{ m.bottom }}">
+                {%- if caller %}{{ caller() }}{% endif %}
+                {%- for para in excerpts %}
+                {%- if para.head %}<p class="bab">{{ para.head }}</p>{% endif %}
+                {%- for part in para.parts %}
+                <p{% if para.rows %} data-n="{{ para.rows }}"{% endif %}>{{ '…' if part.cut_start }}{% for s in part.segments %}{% if s.n %}<mark data-n="{{ s.n }}">{{ s.text }}</mark>{% else %}{{ s.text }}{% endif %}{% endfor %}{{ '…' if part.cut_end }}</p>
+                {%- endfor %}
+                {%- endfor %}
+            </div>
+            {% for w in figure.wrong %}
+            <div class="ukur kor {{ w.side }}" style="--p:{{ w.from if w.from > 1.5 else w.at }}"><span><del>{{ w.actual | angka }} cm</del>{{ '<br>' | safe if w.side in ('left', 'right') else ' ' }}{% if w.std is not none %}{{ w.std | angka }} cm{% endif %}</span></div>
+            {% endfor %}
+            {% if sesuai %}
+            {% for side in ('left', 'right', 'top', 'bottom') %}
+            <div class="ukur biru {{ side }}" style="--p:{{ m[side] }}"><span>{{ m[side] | angka }} cm</span></div>
+            {% endfor %}
+            {% endif %}
+        </div>
+        {% if not figure.paper_ok %}
+        <div class="batas-a4" data-n="{{ figure.paper_n or '' }}" style="--aw:{{ figure.a4[0] }};--ah:{{ figure.a4[1] }}"></div>
+        {% if figure.box[1] - figure.height > 1.2 %}<div class="ukur-a4">Batas kertas A4</div>{% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endmacro %}
+
+{% macro label_lembar(figure) %}Gambar halaman section {{ figure.section }}.{% for w in figure.wrong %} Margin {{ w.label }} {{ w.actual | angka }} cm{% if w.std is not none %}, seharusnya {{ w.std | angka }} cm{% endif %}.{% endfor %}{% if not figure.paper_ok %} Ukuran kertas bukan A4.{% endif %}{% if not figure.wrong and figure.paper_ok %} Kertas dan margin sesuai standar.{% endif %}{% endmacro %}
+
+{% macro koreksi(fix) %}{% if fix.label %}{{ fix.label }} {% endif %}{% if fix.italic %}{{ fix.wrong }} <ins><em>{{ fix.right }}</em></ins>{% else %}<del>{{ fix.wrong }}</del> <ins>{{ fix.right }}{{ '?' if fix.unsure }}</ins>{% endif %}{% endmacro %}
