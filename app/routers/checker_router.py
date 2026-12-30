@@ -20,6 +20,7 @@ from app.services.doc_checker_service import (
     group_issues,
     score_breakdown,
 )
+from app.services.ignored_names_service import add_name, covers, ignored_names, is_ignored, save_names, term_of
 from app.services.revision_view_service import manuscript_marks, revision_view, standard_figure
 from app.templating import templates
 
@@ -86,8 +87,20 @@ def _get_own_check(db: Session, user: User, check_id: int) -> DocumentCheck:
     return check_row
 
 
-def report_from_row(row: DocumentCheck) -> dict:
-    """Satu-satunya sumber data laporan, sehingga hasil baru, riwayat, dan refresh selalu sama."""
+def _latest_check(db: Session, user: User) -> DocumentCheck | None:
+    return (
+        db.query(DocumentCheck)
+        .filter(DocumentCheck.user_id == user.id)
+        .order_by(DocumentCheck.checked_at.desc(), DocumentCheck.id.desc())
+        .first()
+    )
+
+
+def report_from_row(row: DocumentCheck, just_ignored: int = 0) -> dict:
+    """
+    Satu-satunya sumber data laporan, sehingga hasil baru, riwayat, dan refresh selalu sama.
+    just_ignored: nomor baris yang baru saja diabaikan; tempatnya diisi tombol Batalkan.
+    """
     summary = json.loads(row.summary_json) if row.summary_json else {}
     anchors = summary.get("anchors") or []
     if len(anchors) != len(row.issues):  # hasil versi lama: letaknya di naskah tidak tercatat
@@ -108,9 +121,15 @@ def report_from_row(row: DocumentCheck) -> dict:
     standard = summary.get("standard")  # kosong pada hasil dari versi lama
     spacing = sum(1 for i in issues if i["found_value"].startswith("Spasi baris:"))
     fonts = sum(1 for i in issues if i["category"] == "Font & Spasi") - spacing
-    rows = group_issues(issues)
+    all_rows = group_issues(issues)
+    names = summary.get("ignored", [])
+    for n, item in enumerate(all_rows, start=1):  # nomor tetap sama walau ada nama yang diabaikan
+        item["n"] = n
+        item["ignored"] = is_ignored(names, item["category"], item["found_value"])
+    rows = [r for r in all_rows if not r["ignored"]]
+    skipped = [term_of(r["category"], r["found_value"]) for r in all_rows if r["ignored"]]
     sections = summary.get("sections", [])
-    view = revision_view(rows, sections, {
+    view = revision_view([r for r in all_rows if not r["ignored"] or r["n"] == just_ignored], sections, {
         "Tata Letak": row.layout_issues, "Font & Spasi": row.font_spacing_issues,
         "Typo KBBI": row.typo_issues, "Istilah Asing": row.italic_issues,
     })
@@ -139,7 +158,11 @@ def report_from_row(row: DocumentCheck) -> dict:
         "maybe_truncated": not standard and (fonts >= LEGACY_FONT_CAP or spacing >= LEGACY_SPACING_CAP),
         "rows": rows,
         "view": view,
-        "manuscript": manuscript_marks(rows, sections, summary.get("file")),
+        # Nama yang ada di dokumen ini saja; sisanya tetap terbawa untuk pemeriksaan berikutnya
+        "ignored": [{"name": name, "count": count} for name in names
+                    if (count := sum(covers(name, term) for term in skipped))],
+        # Yang diabaikan ikut dikirim supaya tandanya bisa kembali tanpa menggambar ulang naskah
+        "manuscript": manuscript_marks(all_rows, sections, summary.get("file")),
     }
 
 
@@ -302,6 +325,9 @@ async def analyze_document(
         )
         for item in report["issues"]
     ]
+    names = ignored_names(_latest_check(db, user))
+    if names:
+        save_names(check_row, names)
     db.add(check_row)
     db.commit()
     db.refresh(check_row)
@@ -335,6 +361,38 @@ async def load_previous_check(
     )
 
 
+@router.post("/api/checker/result/{check_id}/nama", response_class=HTMLResponse)
+def ignore_name(
+    request: Request,
+    check_id: int,
+    istilah: str = Form(..., max_length=500),
+    abaikan: bool = Form(True),
+    baris: int = Form(0),
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Tombol "Ini nama, abaikan" dan "Batalkan". Berlaku untuk semua kemunculan nama itu di hasil ini."""
+    check_row = _get_own_check(db, user, check_id)
+    if abaikan and istilah not in {term_of(i.category, i.found_value) for i in check_row.issues}:
+        raise HTTPException(status_code=404, detail="Istilah ini tidak ada di hasil pemeriksaan.")
+    # Pemeriksaan berikutnya membaca daftar dari hasil terbaru, jadi hasil itu ikut diperbarui
+    for row in sorted({check_row, _latest_check(db, user)}, key=lambda r: r.id):
+        db.refresh(row, with_for_update=True)  # dua klik bersamaan tidak saling menimpa
+        names = ignored_names(row)
+        save_names(row, add_name(names, istilah) if abaikan else [n for n in names if n != istilah])
+    db.commit()
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/checker_result.html",
+        context={
+            "check_id": check_row.id,
+            "report": report_from_row(check_row, just_ignored=baris if abaikan else 0),
+            "history": _recent_checks(db, user),
+            "oob_history": True,
+        },
+    )
+
+
 @router.get("/api/checker/export/{check_id}")
 async def export_check_csv(
     check_id: int,
@@ -350,7 +408,9 @@ async def export_check_csv(
         "No", "Kategori", "Tingkat", "Lokasi",
         "Temuan Dokumen", "Standar Pedoman IBI KKG", "Saran Perbaikan", "Cuplikan Teks", "Teks untuk Ctrl+F di Word",
     ])
-    for idx, issue in enumerate(check_row.issues, start=1):
+    names = ignored_names(check_row)
+    issues = [i for i in check_row.issues if not is_ignored(names, i.category, i.found_value)]
+    for idx, issue in enumerate(issues, start=1):
         writer.writerow([
             idx, issue.category, issue.severity, issue.location,
             _csv_safe(issue.found_value), _csv_safe(issue.expected_standard),

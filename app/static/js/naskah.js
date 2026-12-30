@@ -25,8 +25,9 @@
         .docx p[data-n] { cursor: pointer; }
         .docx p[data-n]::after { content: ""; position: absolute; left: -12px; top: 0; bottom: 0; width: 4px; background: #b91c1c; }
         .docx p.pilih { background: rgba(251,191,36,.38); }
-        mark { background: rgba(185,28,28,.1); color: inherit; text-decoration: underline wavy #b91c1c 1.5px; text-underline-offset: 3px; cursor: pointer; }
-        mark.pilih { background: #fbbf24; }
+        mark { background: none; color: inherit; }
+        mark[data-n] { background: rgba(185,28,28,.1); text-decoration: underline wavy #b91c1c 1.5px; text-underline-offset: 3px; cursor: pointer; }
+        mark[data-n].pilih { background: #fbbf24; }
         .selisih { position: absolute; z-index: 2; background: rgba(185,28,28,.16); cursor: pointer; }
         .selisih.pilih { background: rgba(251,191,36,.5); }
         .left, .right { top: 0; bottom: 0; } .top, .bottom { left: 0; right: 0; }
@@ -211,6 +212,19 @@
             if (satu[0]) ke(satu[0]);
         };
 
+        // Tanda hanya terlihat selama catatannya ada di daftar: nama yang diabaikan hilang, dan kembali saat dibatalkan
+        area.segarkanTanda = () => {
+            if (!akar || !panel.isConnected) return;
+            const baris = [...area.querySelectorAll('[data-row]')];
+            const ada = new Set(baris.map((r) => r.dataset.row));
+            akar.querySelectorAll('[data-semua]').forEach((e) => {
+                const n = e.dataset.semua.split(' ').filter((x) => ada.has(x)).join(' ');
+                if (n) e.dataset.n = n;
+                else { delete e.dataset.n; e.classList.remove('pilih'); }
+            });
+            baris.forEach((r) => r.classList.toggle('ada-gambar', Boolean(akar.querySelector(`[data-n~="${r.dataset.row}"]`))));
+        };
+
         async function tampilkan(bytes) {
             status.textContent = 'Menampilkan naskah lengkap…';
             try {
@@ -237,9 +251,8 @@
                 hitungPas();
                 ukur(pas);
                 gulir.scrollTop = 0;
-                area.querySelectorAll('[data-row]').forEach((r) => {
-                    r.classList.toggle('ada-gambar', Boolean(akar.querySelector(`[data-n~="${r.dataset.row}"]`)));
-                });
+                akar.querySelectorAll('[data-n]').forEach((e) => { e.dataset.semua = e.dataset.n; });
+                area.segarkanTanda();
                 const memanjang = [...akar.querySelectorAll('section.docx')].some((s) => {
                     const kotak = s.getBoundingClientRect();
                     return kotak.height > kotak.width * 1.8;

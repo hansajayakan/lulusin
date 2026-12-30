@@ -14,10 +14,16 @@
 <button type="button" data-copy-text="{{ place.find_text }}" class="salin no-print">Salin<span> untuk Ctrl+F</span></button>
 {% endif %}
 {% endmacro %}
+{# "Ini nama, abaikan" dan "Batalkan". Jawabannya mengganti bagian yang disebut di hx-select-oob pada .catatan #}
+{% macro tombol_nama(nama, abaikan, baris=0) %}
+<button type="button" class="salin no-print" data-nama="{{ baris }}" hx-post="/api/checker/result/{{ check_id }}/nama"
+        hx-vals="{{ {'istilah': nama, 'abaikan': abaikan, 'baris': baris} | tojson | forceescape }}"
+        aria-label="{{ 'Ini nama, abaikan' if abaikan else 'Batalkan, periksa lagi' }}: {{ nama }}">{% if abaikan %}Ini nama<span>, abaikan</span>{% else %}Batalkan{% endif %}</button>
+{% endmacro %}
 {% set view = report.view %}
 {% set figure = view.figure %}
 <div class="isi ada-hasil">
-    <div class="kepala">
+    <div id="hasil-kepala" class="kepala">
         {% include "partials/checker_status.html" %}
         {% with prodi_notice = report.prodi_notice %}{% include "partials/checker_prodi_notice.html" %}{% endwith %}
         {% if report.maybe_truncated %}
@@ -55,7 +61,7 @@
             <p class="pesan no-print mb-4"><strong class="font-semibold">Naskah lengkap belum tersedia untuk hasil lama ini.</strong> <a href="#unggah" class="tautan">Periksa ulang dokumennya</a> untuk melihat letak kesalahan di setiap halaman.</p>
             {% endif %}
             {% if figure %}
-            <div class="gambar-ringkas">
+            <div id="hasil-gambar" class="gambar-ringkas">
             {{ lembar(figure, view.excerpts, label_lembar(figure)) }}
             <p class="bantu">
                 {% if figure.wrong or not figure.paper_ok %}Garis putus-putus adalah batas menurut standar. Bagian yang diarsir merah adalah selisihnya.{% else %}Kertas dan margin sesuai standar.{% endif %}
@@ -66,9 +72,22 @@
             {% endif %}
         </div>
 
-        <section aria-labelledby="judul-catatan" class="catatan">
+        <section id="hasil-catatan" aria-labelledby="judul-catatan" class="catatan"
+                 hx-target="this" hx-swap="none settle:0ms" hx-sync="#checker-result-area:drop"
+                 hx-select-oob="#hasil-kepala,{% if figure %}#hasil-gambar,{% endif %}#hasil-catatan,#hasil-skor,#hasil-poin">
             <h3 id="judul-catatan" class="judul-2">{{ report.total_issues }} catatan revisi</h3>
-            {% if report.rows %}
+            {% if report.ignored %}
+            <details id="nama-diabaikan" class="lipat">
+                <summary>{{ report.ignored | length }} nama diabaikan</summary>
+                <p class="bantu">Tidak dihitung sebagai temuan, juga di pemeriksaan berikutnya.</p>
+                <ul>
+                    {% for item in report.ignored %}
+                    <li><span class="min-w-0">{{ item.name }}<span class="redup">, {{ item.count }} temuan</span></span>{{ tombol_nama(item.name, false) }}</li>
+                    {% endfor %}
+                </ul>
+            </details>
+            {% endif %}
+            {% if view.groups %}
             {% if report.rows | length < report.total_issues %}
             <p class="bantu">Menampilkan {{ report.rows | length }} baris dari {{ report.total_issues }} temuan. Temuan font dan spasi yang sama digabung dalam satu baris.</p>
             {% endif %}
@@ -83,8 +102,15 @@
             {% for g in view.groups %}
             <div class="grup pt-6" data-category="{{ g.key }}">
                 <h4 class="font-bold">{{ 'Istilah asing, cetak miring' if g.key == 'Istilah Asing' else g.label }}</h4>
+                {% if g.key == 'Istilah Asing' %}<p class="bantu no-print">Nama orang, usaha, atau merek tidak perlu miring. Tekan "Ini nama" supaya tidak dihitung lagi.</p>{% endif %}
                 <ul>
                     {% for item in g.rows %}
+                    {% if item.ignored %}
+                    <li class="cat no-print" data-batal>
+                        <p class="min-w-0"><strong class="font-semibold">{{ item.fix.wrong }}</strong> diabaikan di seluruh dokumen.</p>
+                        {{ tombol_nama(item.fix.wrong, false, item.n) }}
+                    </li>
+                    {% else %}
                     {% set place = item.places[0] %}
                     <li class="cat" data-row="{{ item.n }}">
                         <div class="min-w-0">
@@ -112,8 +138,9 @@
                             </details>
                             {% endif %}
                         </div>
-                        {% if item.count == 1 %}{{ copy_button(place) }}{% endif %}
+                        {% if item.count == 1 %}<div class="aksi-cat">{{ copy_button(place) }}{% if item.fix.italic %}{{ tombol_nama(item.fix.wrong, true, item.n) }}{% endif %}</div>{% endif %}
                     </li>
+                    {% endif %}
                     {% endfor %}
                 </ul>
             </div>
@@ -133,9 +160,9 @@
             </ul>
         </details>
         <details>
-            <summary class="judul-2">Skor Kepatuhan {{ report.compliance_score | angka }}%</summary>
+            <summary class="judul-2"><span id="hasil-skor">Skor Kepatuhan {{ report.compliance_score | angka }}%</span></summary>
             <p class="mt-3">Skor membantu Anda melihat kemajuan revisi. Skor tinggi tidak berarti siap cetak. <a href="/cara-kerja#skor" class="tautan">Cara kerja</a></p>
-            <table class="tabel mt-2">
+            <table id="hasil-poin" class="tabel mt-2">
                 <thead><tr><th scope="col">Bagian</th><th scope="col">Potongan</th><th scope="col">Poin</th></tr></thead>
                 <tbody>
                     {% for part in report.score_parts %}

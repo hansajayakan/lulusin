@@ -135,7 +135,7 @@ document.body.addEventListener('click', async (e) => {
 });
 // Laporan cetak harus ikut memuat daftar yang tidak diperiksa dan rinciannya
 window.addEventListener('beforeprint', () => {
-    document.querySelectorAll('#checker-result-area .rincian > details, #checker-result-area .ada-hasil > details').forEach((d) => { d.open = true; });
+    document.querySelectorAll('#checker-result-area .rincian > details, #checker-result-area .ada-hasil > details, #nama-diabaikan').forEach((d) => { d.open = true; });
 });
 
 // Catatan revisi dan gambar halaman saling menunjuk. Semua lewat satu pendengar karena hasil diganti HTMX.
@@ -179,6 +179,7 @@ function prepareResult() {
         const row = selectRow(n, tempat);
         showRow(row);
     });
+    resultArea.segarkanTanda?.();
 }
 resultArea.addEventListener('click', (e) => {
     const filter = e.target.closest('[data-saring]');
@@ -187,7 +188,7 @@ resultArea.addEventListener('click', (e) => {
         resultArea.querySelector('.daftar-catatan').scrollTop = 0;
         return;
     }
-    if (e.target.closest('[data-copy-text], summary, a')) return;
+    if (e.target.closest('[data-copy-text], [data-nama], summary, a')) return;
     const mark = e.target.closest('.lembar [data-n]');
     if (mark && mark.dataset.n) {
         showCategory('');
@@ -199,6 +200,44 @@ resultArea.addEventListener('click', (e) => {
     if (row) selectRow(row.dataset.row, place?.dataset.tempat || undefined);
 });
 document.body.addEventListener('htmx:afterSettle', prepareResult);
+
+// "Ini nama, abaikan" dan "Batalkan": naskahnya tidak digambar ulang, dan daftar tidak melompat dari tempat yang ditekan
+let nameClick = null;
+resultArea.addEventListener('htmx:beforeRequest', (e) => {
+    const btn = e.target.closest('[data-nama]');
+    if (!btn) return;
+    const n = btn.dataset.nama, ignore = Boolean(btn.closest('[data-row]'));
+    nameClick = {
+        n, ignore, name: JSON.parse(btn.getAttribute('hx-vals')).istilah,
+        top: btn.closest('li').getBoundingClientRect().top,
+        scroll: resultArea.querySelector('.daftar-catatan')?.scrollTop || 0,
+        filter: resultArea.querySelector('[data-saring][aria-pressed="true"]')?.dataset.saring || '',
+        open: Boolean(resultArea.querySelector('#nama-diabaikan[open]')),
+    };
+});
+resultArea.addEventListener('htmx:afterRequest', (e) => {
+    if (nameClick && !e.detail.successful) nameClick = null;
+});
+document.body.addEventListener('htmx:afterSettle', (e) => {
+    if (!nameClick || e.target.id !== 'hasil-catatan') return;
+    const { n, ignore, name, top, scroll, filter, open } = nameClick;
+    nameClick = null;
+    const list = resultArea.querySelector('.daftar-catatan');
+    const names = resultArea.querySelector('#nama-diabaikan');
+    if (names) names.open = open;
+    if (resultArea.querySelector(`[data-saring="${filter}"]`)) showCategory(filter);
+    if (list) list.scrollTop = scroll;
+    const row = n !== '0' && (ignore ? resultArea.querySelector('[data-batal]') : resultArea.querySelector(`[data-row="${n}"]`));
+    if (row) {
+        const shift = row.getBoundingClientRect().top - top;
+        if (list.scrollHeight > list.clientHeight) list.scrollTop += shift;
+        else window.scrollBy({ top: shift, behavior: 'instant' });
+    }
+    const focus = row ? row.querySelector('[data-nama]') : names?.querySelector('summary') || resultArea.querySelector('.catatan .judul-2');
+    if (focus.matches('h3')) focus.tabIndex = -1;
+    focus.focus({ preventScroll: true });
+    checkerStatus.textContent = ignore ? `${name} diabaikan di seluruh dokumen.` : `${name} diperiksa lagi.`;
+});
 prepareResult();
 </script>
 {% endblock %}

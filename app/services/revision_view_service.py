@@ -218,14 +218,16 @@ def page_excerpts(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 def revision_view(rows: List[Dict[str, Any]], sections: List[Dict[str, Any]], counts: Dict[str, int]) -> Dict[str, Any]:
+    """Baris bertanda "ignored" hanya tampil di daftar, sebagai tempat tombol Batalkan."""
     for n, row in enumerate(rows, start=1):
-        row["n"] = n
+        row.setdefault("n", n)
         row["fix"] = correction(row)
+    active = [r for r in rows if not r.get("ignored")]
     groups = [{"key": key, "label": label, "count": counts.get(key, 0), "rows": [r for r in rows if r["category"] == key]}
               for key, label in CATEGORIES]
     return {
         "groups": [g for g in groups if g["rows"]],
         "figure": page_figure(sections, rows),
-        "excerpts": page_excerpts(rows),
-        "first": [r for g in groups for r in g["rows"]][:3],
+        "excerpts": page_excerpts(active),
+        "first": [r for g in groups for r in g["rows"] if not r.get("ignored")][:3],
     }

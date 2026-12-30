@@ -68,7 +68,7 @@
         {% call teknis('Detail teknis pemeriksaan') %}
         <p>Berkas .docx berisi dokumen XML yang dibaca dengan pustaka <span>python-docx</span>. Word menyimpan ukuran dalam satuan Twips dan EMU, lalu sistem mengubahnya ke sentimeter:</p>
         <p class="rumus">1 inci = 2,54 cm = 1.440 Twips = 914.400 EMU<br>cm = (Twips / 1.440) × 2,54</p>
-        <p>Ejaan dibandingkan dengan sekitar {{ kbbi_thousands }} ribu kata dasar KBBI, daftar kata tidak baku, dan pola salah ketik yang umum, seperti huruf tertukar. Istilah asing dikenali dari daftar istilah, lalu diperiksa apakah hurufnya miring.</p>
+        <p>Ejaan dibandingkan dengan sekitar {{ kbbi_thousands }} ribu kata dasar KBBI, daftar kata tidak baku, dan pola salah ketik yang umum, seperti huruf tertukar. Istilah asing dikenali dari daftar istilah, lalu diperiksa apakah hurufnya miring. Bila yang ditandai ternyata nama, tekan "Ini nama, abaikan". Nama itu tidak dihitung lagi, juga di pemeriksaan berikutnya, dan bisa dibatalkan.</p>
         <p>Pemeriksaan ini berbasis aturan, tanpa model AI. Dokumen yang sama dengan standar yang sama selalu memberi hasil yang sama.</p>
         {% endcall %}
     </section>
@@ -92,7 +92,7 @@
     <section id="data" class="mt-11 scroll-mt-4">
         <h2 class="judul-2">Data Anda</h2>
         <ul class="mt-3 list-disc space-y-2 pl-5">
-            <li>Berkas Word diperiksa di server Lulusin dan tidak disimpan. Yang disimpan adalah nama berkas, hasil pemeriksaan, dan kutipan pendek di sekitar temuan. Naskah lengkap yang bertanda digambar oleh browser Anda, langsung dari berkas di perangkat Anda.</li>
+            <li>Berkas Word diperiksa di server Lulusin dan tidak disimpan. Yang disimpan adalah nama berkas, hasil pemeriksaan, kutipan pendek di sekitar temuan, dan nama yang Anda abaikan. Naskah lengkap yang bertanda digambar oleh browser Anda, langsung dari berkas di perangkat Anda.</li>
             <li>Percakapan chatbot disimpan di akun Anda dan bisa Anda hapus dari daftar riwayat.</li>
             <li>Pertanyaan chatbot dapat dikirim ke layanan AI di luar kampus untuk diproses. Jangan menulis data pribadi di sana.</li>
         </ul>

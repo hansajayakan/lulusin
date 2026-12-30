@@ -151,6 +151,10 @@
 .kutip mark { background: var(--emas); color: inherit; }
 .salin { min-height: 40px; padding: 4px 12px; border: 1px solid var(--garis); border-radius: 4px; background: #fff; color: var(--navy-muda); font-size: 14px; font-weight: 650; }
 .salin:hover { border-color: var(--navy-muda); }
+.salin.htmx-request { opacity: .6; }
+.aksi-cat { display: grid; gap: 6px; }
+#nama-diabaikan ul { max-height: 30vh; overflow-y: auto; }
+#nama-diabaikan li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--garis); overflow-wrap: anywhere; }
 .lipat > summary { display: inline-block; min-height: 32px; padding-block: 4px; color: var(--navy-muda); font-size: 15px; font-weight: 650; cursor: pointer; }
 .lipat > summary:hover { text-decoration: underline; }
 .rincian { display: grid; grid-template-columns: 1fr 1fr; gap: 40px 56px; border-top: 1px solid var(--garis); padding-block: 30px; }
@@ -358,6 +362,7 @@
     .lembar, .kor { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .rincian > details + details { margin-top: 24px; }
     .tabel { white-space: normal !important; }
+    #nama-diabaikan ul { max-height: none; }
     .cat { break-inside: avoid; margin-inline: 0; padding-inline: 0; }
     .grup { display: block !important; }
 }
