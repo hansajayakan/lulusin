@@ -164,3 +164,43 @@ def test_miring_lewat_gaya_huruf_word_dikenali():
     d.save(buf)
     temuan = [i["found_value"] for i in svc.analyze_docx(buf.getvalue(), "a.docx")["issues"] if i["category"] == "Istilah Asing"]
     assert [t.split("'")[1] for t in temuan] == ["deployment"]
+
+
+def istilah_dokumen(*paragraf):
+    temuan, _ = flagged(["BAB I PENDAHULUAN", *paragraf])
+    return [t.split("'")[1] for t in temuan]
+
+
+@pytest.mark.parametrize("kalimat", [
+    "Penelitian dilakukan di Toko Happy Garden yang menjual tanaman hias.",
+    "Data penjualan diperoleh dari PT Global Shipping Solutions selama satu tahun.",
+    "Penulis mewawancarai Bapak Rich Carpenter selaku pemilik usaha tersebut.",
+    "Pesanan dikirim oleh Golden Harvest Tbk ke seluruh wilayah kota.",
+    "Mahasiswa memakai aplikasi Happy Harvest untuk mencatat hasil panen.",
+])
+def test_nama_dikenali_dari_kata_di_depannya(kalimat):
+    assert istilah_dokumen(kalimat) == []
+
+
+def test_nama_yang_sudah_dikenali_berlaku_di_seluruh_dokumen():
+    assert istilah_dokumen(
+        "Pada awalnya Happy Garden hanya mencatat penjualan di buku tulis.",
+        "Penelitian ini dilakukan di Toko Happy Garden Menggunakan Dashboard penjualan.",
+    ) == ["Dashboard"]
+
+
+def test_kata_yang_juga_ditulis_huruf_kecil_adalah_istilah():
+    assert istilah_dokumen("Tahap berikutnya adalah Shuffle pada data latih.") == []
+    assert istilah_dokumen(
+        "Tahap berikutnya adalah Shuffle pada data latih.",
+        "Proses shuffle mengacak urutan data sebelum dipakai.",
+    ) == ["Shuffle", "shuffle"]
+
+
+@pytest.mark.parametrize("kalimat,istilah", [
+    ("Penulis membuat Aplikasi Mobile Learning untuk siswa kelas satu.", "Mobile Learning"),
+    ("Toko Online milik kampus melayani mahasiswa setiap hari.", "Online"),
+    ("Penulis merancang aplikasi Image Recognition untuk kampus.", "Image Recognition"),
+])
+def test_istilah_setelah_kata_penunjuk_tetap_ditandai(kalimat, istilah):
+    assert istilah_dokumen(kalimat) == [istilah]

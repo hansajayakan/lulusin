@@ -62,6 +62,19 @@ INSTITUTION_NAME = re.compile(
     r"\b(?:(?:[A-Z][\w.-]*\s+){1,4}(?:University|Institute|College|Hospital)|(?:University|Institute|College) of [A-Z]\w+(?:\s+[A-Z]\w+)*)\b"
 )
 
+# Kata penunjuk nama. Setelah "PT", "Bapak", atau "bernama" hampir pasti nama; setelah "toko" atau "hotel"
+# biasanya nama; setelah "aplikasi" atau "perusahaan" hanya bila kata penunjuknya berhuruf kecil, karena judul
+# berhuruf kapital ("Aplikasi Mobile Learning") bukan nama.
+_NAME_WORD = r"[A-Z][\w&'’-]*"
+NAME_CUES = re.compile(
+    r"\b(?:(?P<sure>PT|CV|UD|PD|Firma|Bapak|Ibu|Saudara|Saudari|Sdr|Sdri|Bpk|Dr|Prof|Jalan|Jl|[Bb]ernama)\.?"
+    r"|(?P<place>(?i:toko|restoran|resto|rumah makan|kafe|kedai|warung|hotel|klinik|rumah sakit|apotek|salon|butik|bengkel"
+    r"|yayasan|koperasi|sekolah|universitas|kampus|gedung|mal|perumahan|merek))"
+    r"|(?P<thing>perusahaan|usaha|aplikasi|platform|perangkat lunak|situs|layanan|marketplace|startup))"
+    rf"\s+[\"“‘']?(?P<name>{_NAME_WORD}(?:\s+(?:{_NAME_WORD}|of|and|the)){{0,5}})"
+)
+NAME_BEFORE_SUFFIX = re.compile(rf"\b(?P<name>{_NAME_WORD}(?:\s+{_NAME_WORD}){{0,4}}),?\s+(?:Tbk|Inc|Ltd|LLC|Corp|GmbH)\b")
+
 # Rumus, kode, dan alamat bukan istilah bahasa: "=AVERAGE(J15:J20)", "SUMPRODUCT(", "print()", "index.html", "a@b.com"
 CODE_TEXT = re.compile(
     r"=\s?[A-Za-z][\w.]*(?=\()|\b[A-Z][A-Z0-9.]+(?=\()|\b\w+(?=\(\))"
@@ -697,6 +710,59 @@ class DocumentQualityCheckerService:
     def _is_phrase_joiner(self, tok: str) -> bool:
         return tok.lower() in ENGLISH_CONNECTORS or self._is_weak_foreign(tok)
 
+    def _collect_name_hints(self, texts: List[str]) -> Tuple[Optional[re.Pattern], Set[str]]:
+        """
+        Membaca seluruh dokumen sekali untuk mencari petunjuk nama.
+        Mengembalikan pola nama yang ditemukan dan kata Inggris yang juga ditulis berhuruf kecil (berarti istilah).
+        """
+        lowercase: Set[str] = set()
+        lowered_texts: List[str] = []
+        for text in texts:
+            words = re.findall(r"\b[A-Za-z][A-Za-z-]*\b", CODE_TEXT.sub(" ", text))
+            foreign = [w for w in words if self._is_known_foreign(w.lower())]
+            # Abstrak Inggris dan daftar pustaka tidak menunjukkan cara penulis memakai suatu istilah
+            if len(foreign) * 5 > len(words) * 2 and len(words) > 8:
+                continue
+            lowercase.update(w for w in foreign if w.islower())
+            lowered_texts.append(re.sub(r"\s+", " ", text))
+
+        names: Set[str] = set()
+
+        def is_foreign(word: str) -> bool:
+            low = word.lower()
+            return self._is_known_foreign(low) or low in FOREIGN_ONLY_IN_PHRASE
+
+        for text in texts:
+            hits = [(m, m.group("sure") is not None) for m in NAME_CUES.finditer(text)]
+            hits += [(m, True) for m in NAME_BEFORE_SUFFIX.finditer(text)]
+            for m, sure in hits:
+                kept: List[str] = []
+                for word in m.group("name").split():
+                    # Nama berakhir pada kata Indonesia berikutnya: "Toko Happy Garden Menggunakan ..."
+                    if any(map(is_foreign, kept)) and self.is_kbbi_word(word) and not self._is_weak_foreign(word):
+                        break
+                    kept.append(word)
+                while kept and kept[-1].lower() in ENGLISH_CONNECTORS:
+                    kept.pop()
+                foreign = [w for w in kept if is_foreign(w)]
+                if not foreign:
+                    continue
+                name = " ".join(kept)
+                all_terms = all(w.lower() in self.foreign_terms for w in foreign)
+                if not sure and (all_terms or any(name.lower() in t for t in lowered_texts)):
+                    continue
+                if len(kept) == 1 and all_terms:
+                    # "PT Dashboard" tidak membuat semua "Dashboard" di dokumen menjadi nama
+                    names.add(re.sub(r"\s+", " ", text[m.start():m.start("name")]) + name)
+                else:
+                    names.add(name)
+        if not names:
+            return None, lowercase
+        options = "|".join(
+            r"\s+".join(re.escape(w) for w in n.split()) for n in sorted(names, key=len, reverse=True)
+        )
+        return re.compile(rf"(?<!\w)(?:{options})(?!\w)"), lowercase
+
     def _scan_paragraph_language(
         self,
         paragraph,
@@ -704,6 +770,8 @@ class DocumentQualityCheckerService:
         issues: List[IssueItem],
         check_italic: bool = True,
         check_typo: bool = True,
+        names_re: Optional[re.Pattern] = None,
+        lowercase_words: Set[str] = frozenset(),
     ) -> None:
         text = paragraph.text.strip()
         if not text:
@@ -779,7 +847,7 @@ class DocumentQualityCheckerService:
             if not full_text:
                 return
             # Nama produk diperlakukan seperti teks yang sudah miring: tidak ditandai dan memutus frasa
-            for pattern in filter(None, (self.product_names_re, INSTITUTION_NAME)):
+            for pattern in filter(None, (self.product_names_re, INSTITUTION_NAME, names_re)):
                 for name in pattern.finditer(full_text):
                     if name.group(0)[0].isupper():
                         italic_flags[name.start():name.end()] = [True] * (name.end() - name.start())
@@ -857,12 +925,14 @@ class DocumentQualityCheckerService:
                     # Nama penulis di kutipan ("Street, 2020") bukan istilah asing
                     is_author = len(phrase_tokens) == 1 and tok[:1].isupper() and CITATION_AFTER_NAME.match(full_text, end_pos)
                     # Satu kata umum berhuruf kapital biasanya nama ("Ozone Grafika"). Istilah di kamus khusus
-                    # ("Dashboard") dan gabungan dua kata atau lebih tetap ditandai.
+                    # ("Dashboard"), kata yang di bagian lain ditulis berhuruf kecil, dan gabungan dua kata
+                    # atau lebih tetap ditandai.
                     is_name = (
                         len(phrase_tokens) == 1
                         and tok[:1].isupper()
                         and tok.lower() in self.english_words
                         and tok.lower() not in self.foreign_terms
+                        and tok.lower() not in lowercase_words
                     )
                     if phrase_key not in seen_phrases and not is_author and not is_name:
                         seen_phrases.add(phrase_key)
@@ -896,6 +966,9 @@ class DocumentQualityCheckerService:
         tol_label = f"±{tol:g}".replace(".", ",") + " cm"
         doc = Document(io.BytesIO(file_bytes))
         issues: List[IssueItem] = []
+        names_re, lowercase_words = self._collect_name_hints([
+            "".join(t.text or "" for t in p.iter(qn("w:t"))) for p in doc.element.body.iter(qn("w:p"))
+        ])
 
         allowed_fonts = {f.lower() for f in std_fmt.fonts_for(doc_type)}
         allowed_fonts_label = " / ".join(std_fmt.fonts_for(doc_type))
@@ -1126,6 +1199,8 @@ class DocumentQualityCheckerService:
                 issues=issues,
                 check_italic=allow_italic_check,
                 check_typo=True,
+                names_re=names_re,
+                lowercase_words=lowercase_words,
             )
             set_anchor(first_issue, para)
 
@@ -1152,6 +1227,8 @@ class DocumentQualityCheckerService:
                             issues=issues,
                             check_italic=True,
                             check_typo=True,
+                            names_re=names_re,
+                            lowercase_words=lowercase_words,
                         )
                         set_anchor(first_issue, para)
 
