@@ -1,49 +1,60 @@
 {% extends "admin/_layout.html" %}
 {% block admin_content %}
 {% set e = editing %}
+{% set first_error = errors.keys()|reject('equalto', 'profile')|first %}
+{# Atribut isian: id untuk label, dan tautan ke pesan galatnya #}
+{% macro attrs(field) -%}
+id="f-{{ field }}" name="{{ field }}"{% if errors[field] %} aria-invalid="true" aria-describedby="err-{{ field }}"{% if field == first_error %} autofocus{% endif %}{% endif %} class="w-full px-3 py-2 rounded-xl border {{ 'border-red-600' if errors[field] else 'border-slate-300' }} text-sm bg-white"
+{%- endmacro %}
+{% macro error(field) %}{% if errors[field] %}<p id="err-{{ field }}" class="mt-1 text-xs text-red-700">{{ errors[field] }}</p>{% endif %}{% endmacro %}
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
     <aside class="lg:col-span-4">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
             <h2 class="font-bold text-slate-900">{{ 'Ubah Profil' if e else 'Tambah Profil Jurusan' }}</h2>
             <p class="text-xs text-slate-500 mt-1">Isi sesuai buku pedoman jurusan. Mahasiswa memilih profil di halaman Document Checker; profil dengan program studi sama dengan akunnya terpilih otomatis.</p>
+            {% if errors %}
+            <div role="alert" class="mt-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
+                {{ errors.profile or 'Profil belum disimpan. Perbaiki ' ~ errors|length ~ ' isian yang ditandai. Isian lain tetap seperti yang Anda ketik.' }}
+            </div>
+            {% endif %}
             <form action="/admin/formats/save" method="post" class="mt-4 space-y-3">
                 {% if e %}<input type="hidden" name="profile_id" value="{{ e.id }}" />{% endif %}
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama profil</label>
-                    <input type="text" name="name" required maxlength="120" value="{{ e.name if e else '' }}" placeholder="Akuntansi - Pedoman Skripsi 2024"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                    <label for="f-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama profil</label>
+                    <input type="text" required minlength="3" maxlength="120" value="{{ form.name }}" placeholder="Akuntansi - Pedoman Skripsi 2024" {{ attrs('name') }} />
+                    {{ error('name') }}
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Program studi (otomatis terpilih)</label>
-                    <select name="program_studi" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                    <label for="f-program_studi" class="block text-xs font-semibold text-slate-700 mb-1">Program studi (otomatis terpilih)</label>
+                    <select {{ attrs('program_studi') }}>
                         <option value="">- tidak terikat prodi -</option>
-                        {% for o in prodi_options %}<option value="{{ o }}" {{ 'selected' if e and e.program_studi == o }}>{{ o }}</option>{% endfor %}
+                        {% for o in prodi_options %}<option value="{{ o }}" {{ 'selected' if form.program_studi == o }}>{{ o }}</option>{% endfor %}
                     </select>
+                    {{ error('program_studi') }}
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / rujukan pedoman</label>
-                    <input type="text" name="description" maxlength="1000" value="{{ e.description if e and e.description else '' }}"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                    <label for="f-description" class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / rujukan pedoman</label>
+                    <input type="text" maxlength="1000" value="{{ form.description }}" {{ attrs('description') }} />
+                    {{ error('description') }}
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    {% for field, label, default in [('margin_left_cm','Margin kiri (cm)',3.0),('margin_right_cm','Margin kanan (cm)',2.5),('margin_top_cm','Margin atas (cm)',2.5),('margin_bottom_cm','Margin bawah (cm)',2.5),('tolerance_cm','Toleransi (cm)',0.05),('font_size_pt','Ukuran font (pt)',12.0),('line_spacing','Spasi baris',2.0)] %}
+                    {% for field, (label, low, high, unit, _) in number_fields.items() %}
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-700 mb-1">{{ label }}</label>
-                        <input type="number" step="0.01" name="{{ field }}" required value="{{ '%g'|format(e[field] if e else default) }}"
-                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                        <label for="f-{{ field }}" class="block text-[11px] font-semibold text-slate-700 mb-1">{{ label }}{{ ' (' ~ unit ~ ')' if unit }}</label>
+                        <input type="number" step="0.01" min="{{ low }}" max="{{ high }}" required value="{{ form[field]|replace(',', '.') }}" {{ attrs(field) }} />
+                        {{ error(field) }}
                     </div>
                     {% endfor %}
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Font diizinkan - Skripsi</label>
-                    <input type="text" name="fonts_skripsi" required value="{{ e.fonts_skripsi if e else 'Times New Roman, Roman, Arial' }}"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
-                    <p class="mt-1 text-[11px] text-slate-400">Pisahkan dengan koma.</p>
+                    <label for="f-fonts_skripsi" class="block text-xs font-semibold text-slate-700 mb-1">Font diizinkan - Skripsi (pisahkan dengan koma)</label>
+                    <input type="text" required maxlength="200" value="{{ form.fonts_skripsi }}" {{ attrs('fonts_skripsi') }} />
+                    {{ error('fonts_skripsi') }}
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Font diizinkan - Magang</label>
-                    <input type="text" name="fonts_magang" required value="{{ e.fonts_magang if e else 'Times New Roman' }}"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+                    <label for="f-fonts_magang" class="block text-xs font-semibold text-slate-700 mb-1">Font diizinkan - Magang (pisahkan dengan koma)</label>
+                    <input type="text" required maxlength="200" value="{{ form.fonts_magang }}" {{ attrs('fonts_magang') }} />
+                    {{ error('fonts_magang') }}
                 </div>
                 <div class="flex gap-2">
                     <button type="submit" class="flex-1 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">{{ 'Simpan Perubahan' if e else 'Tambah Profil' }}</button>

@@ -460,28 +460,26 @@ async def audit_page(request: Request, admin: User = Depends(require_admin), db:
 
 
 # ----------------------------------------------------------------------------- standar format per jurusan
-def _profile_form_values(
-    name: str, program_studi: str, description: str,
-    margin_left_cm: float, margin_right_cm: float, margin_top_cm: float, margin_bottom_cm: float,
-    tolerance_cm: float, font_size_pt: float, line_spacing: float, fonts_skripsi: str, fonts_magang: str,
-) -> dict:
-    return fps.validate_and_clean(
-        name, program_studi, description, margin_left_cm, margin_right_cm, margin_top_cm, margin_bottom_cm,
-        tolerance_cm, font_size_pt, line_spacing, fonts_skripsi, fonts_magang,
-    )
-
-
-@router.get("/formats", response_class=HTMLResponse)
-async def formats_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
+def _formats_view(request: Request, admin: User, db: Session, editing: Optional[FormatProfile],
+                  form: Optional[dict] = None, errors: Optional[dict] = None) -> HTMLResponse:
     profiles = db.query(FormatProfile).order_by(FormatProfile.is_default.desc(), FormatProfile.name).all()
     usage = dict(
         db.query(DocumentCheck.profile_id, func.count(DocumentCheck.id))
         .filter(DocumentCheck.profile_id.isnot(None)).group_by(DocumentCheck.profile_id).all()
     )
+    response = _render(request, "admin/formats.html", admin, admin_tab="formats", profiles=profiles, usage=usage,
+                       editing=editing, prodi_options=PROGRAM_STUDI_OPTIONS, number_fields=fps.NUMBER_FIELDS,
+                       form=form or fps.form_values(editing), errors=errors or {})
+    if errors:
+        response.status_code = 422
+    return response
+
+
+@router.get("/formats", response_class=HTMLResponse)
+async def formats_page(request: Request, admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     edit_id = request.query_params.get("edit")
     editing = db.get(FormatProfile, int(edit_id)) if edit_id and edit_id.isdigit() else None
-    return _render(request, "admin/formats.html", admin, admin_tab="formats", profiles=profiles, usage=usage,
-                   editing=editing, prodi_options=PROGRAM_STUDI_OPTIONS)
+    return _formats_view(request, admin, db, editing)
 
 
 @router.post("/formats/save")
@@ -489,29 +487,35 @@ async def format_save(
     request: Request,
     profile_id: Optional[int] = Form(None),
     name: str = Form(""), program_studi: str = Form(""), description: str = Form(""),
-    margin_left_cm: float = Form(3.0), margin_right_cm: float = Form(2.5),
-    margin_top_cm: float = Form(2.5), margin_bottom_cm: float = Form(2.5),
-    tolerance_cm: float = Form(0.05), font_size_pt: float = Form(12.0), line_spacing: float = Form(2.0),
+    # Angka diterima sebagai teks agar isian yang salah kembali ke formulir, bukan menjadi galat 422 mentah
+    margin_left_cm: str = Form(""), margin_right_cm: str = Form(""),
+    margin_top_cm: str = Form(""), margin_bottom_cm: str = Form(""),
+    tolerance_cm: str = Form(""), font_size_pt: str = Form(""), line_spacing: str = Form(""),
     fonts_skripsi: str = Form(""), fonts_magang: str = Form(""),
     admin: User = Depends(require_admin), db: Session = Depends(get_db),
 ):
     back = "/admin/formats"
+    form = {
+        "name": name, "program_studi": program_studi, "description": description,
+        "margin_left_cm": margin_left_cm, "margin_right_cm": margin_right_cm,
+        "margin_top_cm": margin_top_cm, "margin_bottom_cm": margin_bottom_cm,
+        "tolerance_cm": tolerance_cm, "font_size_pt": font_size_pt, "line_spacing": line_spacing,
+        "fonts_skripsi": fonts_skripsi, "fonts_magang": fonts_magang,
+    }
+    prof = db.get(FormatProfile, profile_id) if profile_id else None
+    errors, vals = {}, {}
     try:
-        vals = _profile_form_values(
-            name, program_studi, description, margin_left_cm, margin_right_cm, margin_top_cm, margin_bottom_cm,
-            tolerance_cm, font_size_pt, line_spacing, fonts_skripsi, fonts_magang,
-        )
+        vals = fps.validate_and_clean(form)
     except fps.ProfileError as exc:
-        return _back(None, back, err=str(exc))
-    if vals["program_studi"] and vals["program_studi"] not in PROGRAM_STUDI_OPTIONS:
-        return _back(None, back, err="Program studi tidak dikenali.")
-    if fps.name_taken(db, vals["name"], profile_id):
-        return _back(None, back, err=f"Nama profil '{vals['name']}' sudah dipakai.")
+        errors = dict(exc.errors)
+    if "name" not in errors and fps.name_taken(db, name.strip(), prof.id if prof else None):
+        errors["name"] = f"Nama '{name.strip()}' sudah dipakai profil lain."
+    if profile_id and not prof:
+        errors["profile"] = "Profil yang Anda ubah sudah dihapus. Tekan Tambah Profil untuk menyimpannya sebagai profil baru."
+    if errors:
+        return _formats_view(request, admin, db, prof, form, errors)
 
-    if profile_id:
-        prof = db.get(FormatProfile, profile_id)
-        if not prof:
-            return _back(None, back, err="Profil tidak ditemukan.")
+    if prof:
         for k, v in vals.items():
             setattr(prof, k, v)
         db.commit()
