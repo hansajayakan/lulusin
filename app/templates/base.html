@@ -94,20 +94,25 @@
         Informatika, IBI Kwik Kian Gie.
     </footer>
 
-    <div id="toast" class="fixed bottom-4 right-4 z-50 hidden max-w-sm p-3.5 rounded-xl bg-red-600 text-white text-sm shadow-lg no-print"></div>
+    <div id="toast" role="alert" class="fixed bottom-4 right-4 z-50 hidden max-w-sm p-3.5 rounded-xl bg-red-600 text-white text-sm shadow-lg no-print"></div>
     <script>
         // Galat HTTP (403/404/5xx) pada request HTMX tidak di-swap oleh HTMX; tampilkan sebagai notifikasi
-        document.body.addEventListener('htmx:responseError', (e) => {
+        let toastTimer = null;
+        function showToast(msg) {
             const t = document.getElementById('toast');
+            clearTimeout(toastTimer);
+            // Tampilkan dulu, baru isi: perubahan di dalam elemen tersembunyi tidak dibacakan pembaca layar
+            t.textContent = ''; t.classList.remove('hidden');
+            requestAnimationFrame(() => { t.textContent = msg; });
+            toastTimer = setTimeout(() => t.classList.add('hidden'), 6000);
+        }
+        document.body.addEventListener('htmx:responseError', (e) => {
             let msg = 'Terjadi kesalahan (' + e.detail.xhr.status + ').';
             try { const d = JSON.parse(e.detail.xhr.responseText); if (d.detail) msg = d.detail; } catch (_) {}
-            t.textContent = msg; t.classList.remove('hidden');
-            setTimeout(() => t.classList.add('hidden'), 6000);
+            showToast(msg);
         });
         document.body.addEventListener('htmx:sendError', () => {
-            const t = document.getElementById('toast');
-            t.textContent = 'Tidak dapat terhubung ke server. Periksa koneksi Anda.'; t.classList.remove('hidden');
-            setTimeout(() => t.classList.add('hidden'), 6000);
+            showToast('Tidak dapat terhubung ke server. Periksa koneksi Anda.');
         });
     </script>
     {% block scripts %}{% endblock %}

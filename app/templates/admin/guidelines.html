@@ -7,26 +7,26 @@
             <p class="text-xs text-slate-500 mt-1">PDF dipecah menjadi potongan teks dan langsung dipakai Chatbot RAG. Gunakan PDF yang memiliki lapisan teks (bukan hasil scan). Maksimal {{ max_mb }} MB.</p>
             <form action="/admin/guidelines/upload" method="post" enctype="multipart/form-data" class="mt-4 space-y-3.5">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
-                    <select name="category" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                    <label for="guideline-category" class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
+                    <select id="guideline-category" name="category" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
                         <option value="skripsi">Skripsi</option>
                         <option value="magang">Magang</option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Judul pedoman</label>
-                    <input type="text" name="title" maxlength="200" placeholder="Pedoman Skripsi TI 2024/2025"
+                    <label for="guideline-title" class="block text-xs font-semibold text-slate-700 mb-1">Judul pedoman</label>
+                    <input id="guideline-title" aria-describedby="guideline-title-hint" type="text" name="title" maxlength="200" placeholder="Pedoman Skripsi TI 2024/2025"
                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
-                    <p class="mt-1 text-[11px] text-slate-400">Tampil sebagai sumber pada jawaban Chatbot. Kosong = nama berkas.</p>
+                    <p id="guideline-title-hint" class="mt-1 text-[11px] text-slate-500">Tampil sebagai sumber pada jawaban Chatbot. Kosong = nama berkas.</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Versi / tahun (opsional)</label>
-                    <input type="text" name="version_label" maxlength="60" placeholder="2024/2025"
+                    <label for="guideline-version" class="block text-xs font-semibold text-slate-700 mb-1">Versi / tahun (opsional)</label>
+                    <input id="guideline-version" type="text" name="version_label" maxlength="60" placeholder="2024/2025"
                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Berkas PDF</label>
-                    <input type="file" name="file" accept=".pdf,application/pdf" required class="block w-full text-xs text-slate-600" />
+                    <label for="guideline-file" class="block text-xs font-semibold text-slate-700 mb-1">Berkas PDF</label>
+                    <input id="guideline-file" type="file" name="file" accept=".pdf,application/pdf" required class="block w-full text-xs text-slate-600" />
                 </div>
                 <button type="submit" class="w-full py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">Unggah &amp; Aktifkan</button>
             </form>
