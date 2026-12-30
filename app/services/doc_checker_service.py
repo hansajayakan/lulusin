@@ -62,6 +62,12 @@ INSTITUTION_NAME = re.compile(
     r"\b(?:(?:[A-Z][\w.-]*\s+){1,4}(?:University|Institute|College|Hospital)|(?:University|Institute|College) of [A-Z]\w+(?:\s+[A-Z]\w+)*)\b"
 )
 
+# Rumus, kode, dan alamat bukan istilah bahasa: "=AVERAGE(J15:J20)", "SUMPRODUCT(", "print()", "index.html", "a@b.com"
+CODE_TEXT = re.compile(
+    r"=\s?[A-Za-z][\w.]*(?=\()|\b[A-Z][A-Z0-9.]+(?=\()|\b\w+(?=\(\))"
+    r"|(?:https?://|www\.)\S+|\S+@\S+\.\w+|\b[\w-]+(?:\.[\w-]+)*\.(?:html?|css|js|ts|py|php|java|json|csv|xml|sql|pdf|docx?|xlsx?|pbix|com|org|net|id)\b"
+)
+
 # Kutipan sumber sesudah nama penulis: "Brown (2020)", "Brown, 2020", "Brown et al.", "Brown dan Hill (2020)"
 CITATION_AFTER_NAME = re.compile(
     r"\s*(?:,?\s*\(?(?:19|20)\d{2}|,?\s*(?:et\.?\s*al|dkk)\b|,?\s*(?:&|dan|and)\s+[A-Z][\w.-]*,?\s*\(?(?:19|20)\d{2})"
@@ -778,6 +784,9 @@ class DocumentQualityCheckerService:
                     if name.group(0)[0].isupper():
                         italic_flags[name.start():name.end()] = [True] * (name.end() - name.start())
 
+            for code in CODE_TEXT.finditer(full_text):
+                italic_flags[code.start():code.end()] = [True] * (code.end() - code.start())
+
             # Ambil seluruh token kata beserta posisi span-nya
             matches = list(re.finditer(r"\b[A-Za-z][A-Za-z-]*\b", full_text))
             n = len(matches)
@@ -847,7 +856,15 @@ class DocumentQualityCheckerService:
                     phrase_key = phrase.lower()
                     # Nama penulis di kutipan ("Street, 2020") bukan istilah asing
                     is_author = len(phrase_tokens) == 1 and tok[:1].isupper() and CITATION_AFTER_NAME.match(full_text, end_pos)
-                    if phrase_key not in seen_phrases and not is_author:
+                    # Satu kata umum berhuruf kapital biasanya nama ("Ozone Grafika"). Istilah di kamus khusus
+                    # ("Dashboard") dan gabungan dua kata atau lebih tetap ditandai.
+                    is_name = (
+                        len(phrase_tokens) == 1
+                        and tok[:1].isupper()
+                        and tok.lower() in self.english_words
+                        and tok.lower() not in self.foreign_terms
+                    )
+                    if phrase_key not in seen_phrases and not is_author and not is_name:
                         seen_phrases.add(phrase_key)
                         # full_text tidak memuat teks hyperlink; kutip dari teks lengkap bila berbeda
                         source, at = full_text, m.start()

@@ -132,3 +132,8 @@ Apple Watch
 Tokopedia Seller
 Shopee Food
 Grab Food
+Tableau
+Tableau Prep
+Tableau Server
+Apache Spark
+Orange
