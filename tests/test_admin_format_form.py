@@ -49,7 +49,7 @@ def test_galat_mempertahankan_isian_dan_menandai_semua_kesalahan(admin):
 def test_galat_saat_mengubah_tetap_di_mode_ubah(admin, profil):
     pid, name = profil
     r = simpan(admin, profile_id=pid, name=name, line_spacing="9")
-    assert r.status_code == 422 and "Ubah Profil" in r.text and nilai(r.text, "profile_id") == str(pid)
+    assert r.status_code == 422 and "Ubah standar" in r.text and nilai(r.text, "profile_id") == str(pid)
     with db() as s:
         assert s.get(FormatProfile, pid).line_spacing == 1.5
     assert "diperbarui" in flash(simpan(admin, profile_id=pid, name=name, line_spacing="2,5"), "ok")  # koma desimal

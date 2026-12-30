@@ -28,6 +28,7 @@ from app.services import format_profile_service as fps
 from app.services import guideline_service
 from app.services.guideline_service import GuidelineError
 from app.services.rag_service import rag_service
+from app.services.revision_view_service import standard_figure
 from app.templating import templates
 
 router = APIRouter(prefix="/admin", tags=["Admin"])
@@ -469,7 +470,9 @@ def _formats_view(request: Request, admin: User, db: Session, editing: Optional[
     )
     response = _render(request, "admin/formats.html", admin, admin_tab="formats", profiles=profiles, usage=usage,
                        editing=editing, prodi_options=PROGRAM_STUDI_OPTIONS, number_fields=fps.NUMBER_FIELDS,
-                       form=form or fps.form_values(editing), errors=errors or {})
+                       form=form or fps.form_values(editing), errors=errors or {},
+                       # Angka awal gambar; JavaScript menggantinya dengan isian formulir
+                       preview_page=standard_figure({"left": 3, "right": 2.5, "top": 2.5, "bottom": 2.5}))
     if errors:
         response.status_code = 422
     return response
@@ -509,9 +512,9 @@ async def format_save(
     except fps.ProfileError as exc:
         errors = dict(exc.errors)
     if "name" not in errors and fps.name_taken(db, name.strip(), prof.id if prof else None):
-        errors["name"] = f"Nama '{name.strip()}' sudah dipakai profil lain."
+        errors["name"] = f"Nama '{name.strip()}' sudah dipakai standar lain."
     if profile_id and not prof:
-        errors["profile"] = "Profil yang Anda ubah sudah dihapus. Tekan Tambah Profil untuk menyimpannya sebagai profil baru."
+        errors["profile"] = "Standar yang Anda ubah sudah dihapus. Tekan Tambah standar untuk menyimpannya sebagai standar baru."
     if errors:
         return _formats_view(request, admin, db, prof, form, errors)
 
@@ -520,13 +523,13 @@ async def format_save(
             setattr(prof, k, v)
         db.commit()
         _audit(db, request, admin, "format.ubah", f"#{prof.id} {prof.name}")
-        return _back(None, back, ok=f"Profil '{prof.name}' diperbarui.")
+        return _back(None, back, ok=f"Standar '{prof.name}' diperbarui.")
 
     prof = FormatProfile(**vals, is_default=False, is_active=True)
     db.add(prof)
     db.commit()
     _audit(db, request, admin, "format.tambah", f"#{prof.id} {prof.name}")
-    return _back(None, back, ok=f"Profil '{prof.name}' ditambahkan.")
+    return _back(None, back, ok=f"Standar '{prof.name}' ditambahkan.")
 
 
 @router.post("/formats/{profile_id}/default")
@@ -534,11 +537,11 @@ async def format_make_default(profile_id: int, request: Request, confirm: str = 
                               admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     prof = db.get(FormatProfile, profile_id)
     if not prof:
-        return _back(None, "/admin/formats", err="Profil tidak ditemukan.")
+        return _back(None, "/admin/formats", err="Standar tidak ditemukan.")
     if prof.is_default:
         return _back(None, "/admin/formats", ok=f"'{prof.name}' sudah menjadi standar default.")
     if not prof.is_active:
-        return _back(None, "/admin/formats", err="Aktifkan profil ini lebih dulu sebelum menjadikannya default.")
+        return _back(None, "/admin/formats", err="Aktifkan standar ini lebih dulu sebelum menjadikannya default.")
     change = fps.default_change(db, prof)
     if confirm != "ya" or state != change["state"]:
         stale = "Data standar berubah sejak halaman dibuka. Periksa lagi sebelum melanjutkan." if confirm == "ya" else None
@@ -556,13 +559,13 @@ async def format_toggle(profile_id: int, request: Request, admin: User = Depends
                         db: Session = Depends(get_db)):
     prof = db.get(FormatProfile, profile_id)
     if not prof:
-        return _back(None, "/admin/formats", err="Profil tidak ditemukan.")
+        return _back(None, "/admin/formats", err="Standar tidak ditemukan.")
     if prof.is_active and prof.is_default:
-        return _back(None, "/admin/formats", err="Profil default tidak dapat dinonaktifkan. Jadikan profil lain default lebih dulu.")
+        return _back(None, "/admin/formats", err="Standar default tidak dapat dinonaktifkan. Jadikan standar lain default lebih dulu.")
     prof.is_active = not prof.is_active
     db.commit()
     _audit(db, request, admin, "format.aktifkan" if prof.is_active else "format.nonaktifkan", f"#{prof.id} {prof.name}")
-    return _back(None, "/admin/formats", ok=f"Profil '{prof.name}' {'diaktifkan' if prof.is_active else 'dinonaktifkan'}.")
+    return _back(None, "/admin/formats", ok=f"Standar '{prof.name}' {'diaktifkan' if prof.is_active else 'dinonaktifkan'}.")
 
 
 @router.post("/formats/{profile_id}/delete")
@@ -570,9 +573,9 @@ async def format_delete(profile_id: int, request: Request, admin: User = Depends
                         db: Session = Depends(get_db)):
     prof = db.get(FormatProfile, profile_id)
     if not prof:
-        return _back(None, "/admin/formats", err="Profil tidak ditemukan.")
+        return _back(None, "/admin/formats", err="Standar tidak ditemukan.")
     if prof.is_default:
-        return _back(None, "/admin/formats", err="Profil default tidak dapat dihapus.")
+        return _back(None, "/admin/formats", err="Standar default tidak dapat dihapus.")
     name = prof.name
     # Pada SQLite, FK 'SET NULL' tidak otomatis; nama profil tetap tersimpan di riwayat (profile_name)
     db.query(DocumentCheck).filter(DocumentCheck.profile_id == prof.id).update(
@@ -580,4 +583,4 @@ async def format_delete(profile_id: int, request: Request, admin: User = Depends
     db.delete(prof)
     db.commit()
     _audit(db, request, admin, "format.hapus", f"#{profile_id} {name}")
-    return _back(None, "/admin/formats", ok=f"Profil '{name}' dihapus.")
+    return _back(None, "/admin/formats", ok=f"Standar '{name}' dihapus.")

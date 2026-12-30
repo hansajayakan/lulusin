@@ -207,7 +207,7 @@ def validate_and_clean(form: Dict[str, str]) -> dict:
 
     vals["name"] = form["name"].strip()
     if not (3 <= len(vals["name"]) <= 120):
-        errors["name"] = "Nama profil harus 3 sampai 120 karakter."
+        errors["name"] = "Nama standar harus 3 sampai 120 karakter."
 
     vals["program_studi"] = form["program_studi"].strip() or None
     if vals["program_studi"] and vals["program_studi"] not in PROGRAM_STUDI_OPTIONS:

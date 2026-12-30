@@ -1,71 +1,64 @@
 {% extends "admin/_layout.html" %}
 {% block admin_content %}
+<h1 class="judul-1">Ringkasan</h1>
 {% for w in warnings %}
-<div class="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-sm">⚠ {{ w }}
-    <a href="/admin/guidelines" class="underline font-semibold">Kelola pedoman</a></div>
+<div class="pesan mt-4">{{ w }} <a href="/admin/guidelines" class="font-semibold underline">Kelola pedoman</a></div>
 {% endfor %}
 
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Akun Terdaftar</div>
-        <div class="mt-2 text-3xl font-bold text-ibikkg-900">{{ stats.users_total }}</div>
-        <div class="mt-1 text-xs text-slate-500">
-            {% for r, label in role_labels.items() %}{{ label }} {{ stats.role_counts.get(r, 0) }}{{ ' • ' if not loop.last }}{% endfor %}
-        </div>
-        {% if stats.inactive_users %}<div class="mt-1 text-xs text-amber-700">{{ stats.inactive_users }} akun nonaktif</div>{% endif %}
-    </div>
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Sesi Login Aktif</div>
-        <div class="mt-2 text-3xl font-bold text-ibikkg-900">{{ stats.active_sessions }}</div>
-        <a href="/admin/sessions" class="mt-1 text-xs text-ibikkg-700 hover:underline block">Lihat &amp; cabut sesi &rarr;</a>
-    </div>
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Dokumen Dipindai</div>
-        <div class="mt-2 text-3xl font-bold text-ibikkg-900">{{ stats.checks_total }}</div>
-        <div class="mt-1 text-xs text-slate-500">{{ stats.checks_week }} dalam 7 hari • rata-rata skor {{ stats.avg_score }}%</div>
-    </div>
-    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-xs font-semibold text-slate-500 uppercase">Pertanyaan Chatbot</div>
-        <div class="mt-2 text-3xl font-bold text-ibikkg-900">{{ stats.chats_total }}</div>
-        <div class="mt-1 text-xs text-slate-500">{{ stats.chats_week }} dalam 7 hari</div>
-    </div>
-</div>
+<div class="mt-7 grid gap-12 lg:grid-cols-2 lg:gap-14">
+    <div class="min-w-0 space-y-10">
+        <section>
+            <h2 class="judul-2">Pemakaian</h2>
+            <table class="tabel angka-tabel mt-1">
+                <tbody>
+                    <tr><th scope="row">Akun terdaftar
+                        <div class="redup text-sm">{% for r, label in role_labels.items() %}{{ label }} {{ stats.role_counts.get(r, 0) }}{{ ', ' if not loop.last }}{% endfor %}{% if stats.inactive_users %}. {{ stats.inactive_users }} nonaktif{% endif %}</div></th>
+                        <td>{{ stats.users_total }}</td></tr>
+                    <tr><th scope="row">Sesi login aktif
+                        <div class="text-sm"><a href="/admin/sessions" class="tautan">Lihat dan cabut sesi</a></div></th>
+                        <td>{{ stats.active_sessions }}</td></tr>
+                    <tr><th scope="row">Dokumen diperiksa
+                        <div class="redup text-sm">{{ stats.checks_week }} dalam 7 hari{% if stats.checks_total %}, rata-rata skor {{ stats.avg_score | angka }}%{% endif %}</div></th>
+                        <td>{{ stats.checks_total }}</td></tr>
+                    <tr><th scope="row">Pertanyaan ke chatbot
+                        <div class="redup text-sm">{{ stats.chats_week }} dalam 7 hari</div></th>
+                        <td>{{ stats.chats_total }}</td></tr>
+                </tbody>
+            </table>
+        </section>
 
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div class="flex items-center justify-between mb-3">
-            <h2 class="font-bold text-slate-800">Basis Pengetahuan Chatbot</h2>
-            <a href="/admin/guidelines" class="text-xs font-semibold text-ibikkg-700 hover:underline">Kelola &rarr;</a>
-        </div>
-        <table class="w-full text-sm">
-            <thead class="text-xs text-slate-500 uppercase"><tr><th class="text-left py-1">Kategori</th><th class="text-right">Pedoman aktif</th><th class="text-right">Diarsipkan</th><th class="text-right">Potongan teks aktif</th></tr></thead>
-            <tbody class="divide-y divide-slate-100">
-                {% for cat in ['magang', 'skripsi'] %}
-                <tr><td class="py-2 capitalize font-medium">{{ cat }}</td>
-                    <td class="text-right">{{ guide.get((cat, 'active'), 0) }}</td>
-                    <td class="text-right">{{ guide.get((cat, 'archived'), 0) }}</td>
-                    <td class="text-right">{{ chunk_active.get(cat, 0) }}</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <section>
+            <div class="flex items-baseline justify-between gap-3">
+                <h2 class="judul-2">Pedoman untuk chatbot</h2>
+                <a href="/admin/guidelines" class="tautan">Kelola</a>
+            </div>
+            <table class="tabel mt-1">
+                <thead><tr><th scope="col">Kategori</th><th scope="col">Aktif</th><th scope="col">Arsip</th><th scope="col">Bagian teks</th></tr></thead>
+                <tbody>
+                    {% for cat in ['magang', 'skripsi'] %}
+                    <tr><th scope="row" class="capitalize">{{ cat }}</th>
+                        <td>{{ guide.get((cat, 'active'), 0) }}</td>
+                        <td>{{ guide.get((cat, 'archived'), 0) }}</td>
+                        <td>{{ chunk_active.get(cat, 0) }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </section>
     </div>
 
-    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-        <div class="flex items-center justify-between mb-3">
-            <h2 class="font-bold text-slate-800">Aktivitas Admin Terbaru</h2>
-            <a href="/admin/audit" class="text-xs font-semibold text-ibikkg-700 hover:underline">Semua &rarr;</a>
+    <section class="min-w-0">
+        <div class="flex items-baseline justify-between gap-3">
+            <h2 class="judul-2">Tindakan admin terakhir</h2>
+            <a href="/admin/audit" class="tautan whitespace-nowrap">Lihat semua</a>
         </div>
-        {% if recent_logs %}
-        <ul class="divide-y divide-slate-100 text-xs">
+        <ul class="mt-1">
             {% for l in recent_logs %}
-            <li class="py-2"><span class="font-semibold text-slate-800">{{ l.action }}</span>
-                <span class="text-slate-600">— {{ l.target }}</span>
-                <div class="text-slate-500">{{ l.admin_email }} • {{ l.created_at|wib }}</div></li>
+            <li class="break-words border-b border-[#b3c3d9] py-2.5"><span class="font-semibold">{{ l.action }}</span> {{ l.target }}
+                <div class="redup text-sm">{{ l.admin_email }}, {{ l.created_at|wib }}</div></li>
+            {% else %}
+            <li class="redup py-2.5">Belum ada tindakan admin.</li>
             {% endfor %}
         </ul>
-        {% else %}
-        <p class="text-xs text-slate-500 py-4 text-center">Belum ada aktivitas admin.</p>
-        {% endif %}
-    </div>
+    </section>
 </div>
 {% endblock %}

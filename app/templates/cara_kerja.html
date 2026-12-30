@@ -1,92 +1,112 @@
 {% extends "base.html" %}
+{% from "partials/naskah_lembar.html" import lembar %}
 {% block title %}Cara kerja — {{ app_name }}{% endblock %}
 
 {% macro teknis(judul) %}
-<details class="mt-4 rounded-xl border border-slate-200 px-4 py-2 text-sm">
-    <summary class="cursor-pointer py-1 font-semibold text-ibikkg-700">{{ judul }}</summary>
-    <div class="mb-2 mt-1 space-y-2 leading-relaxed">{{ caller() }}</div>
+<details class="lipat mt-5">
+    <summary>{{ judul }}</summary>
+    <div class="mb-2 mt-1 space-y-3">{{ caller() }}</div>
 </details>
 {% endmacro %}
 
 {% block content %}
-<article class="max-w-3xl mx-auto px-4 sm:px-6 py-8 text-slate-700">
-    <h1 class="text-2xl font-bold text-slate-900">Cara kerja Lulusin</h1>
-    <p class="mt-2 leading-relaxed">Lulusin menjawab pertanyaan dari buku pedoman kampus dan memeriksa format dokumen Word. Halaman ini menjelaskan dari mana jawaban dan hasilnya berasal, serta apa yang tetap perlu Anda pastikan sendiri.</p>
+<div class="isi panduan">
+<nav class="daftar-isi" aria-label="Isi halaman">
+    <ul>
+        <li><a href="#chatbot">Bagaimana chatbot menjawab</a></li>
+        <li><a href="#checker">Bagaimana dokumen diperiksa</a></li>
+        <li><a href="#skor">Bagaimana skor dihitung</a></li>
+        <li><a href="#data">Data Anda</a></li>
+    </ul>
+</nav>
+<article class="kertas-isi artikel">
+    <h1 class="judul-1">Cara kerja Lulusin</h1>
+    <p class="mt-3">Lulusin menjawab pertanyaan dari buku pedoman kampus dan memeriksa format dokumen Word. Halaman ini menjelaskan dari mana jawaban dan hasilnya berasal, serta apa yang tetap perlu Anda pastikan sendiri.</p>
 
-    <section id="chatbot" class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <h2 class="text-lg font-bold text-slate-900">Bagaimana chatbot menjawab</h2>
-        <ol class="mt-3 list-decimal space-y-2 pl-5 leading-relaxed">
+    <section id="chatbot" class="mt-11 scroll-mt-4">
+        <h2 class="judul-2">Bagaimana chatbot menjawab</h2>
+        <ol class="mt-3 list-decimal space-y-2 pl-5">
             <li>Buku pedoman yang diaktifkan admin dibagi menjadi bagian-bagian pendek.</li>
             <li>Saat Anda bertanya, sistem mencari bagian yang isinya paling dekat dengan pertanyaan itu.</li>
             <li>Jawaban disusun dari bagian tersebut. Nama pedoman dan halamannya tampil di bawah jawaban, dan bisa dibuka untuk dicocokkan.</li>
             <li>Bila tidak ada bagian yang cukup cocok, chatbot mengatakan bahwa jawabannya tidak ditemukan.</li>
         </ol>
-        <p class="mt-3 leading-relaxed">Chatbot tetap bisa keliru. Untuk syarat, tanggal, dan formulir, buka sumbernya atau tanyakan ke BAAK.</p>
+        <p class="mt-3">Chatbot tetap bisa keliru. Untuk syarat, tanggal, dan formulir, buka sumbernya atau tanyakan ke BAAK.</p>
         {% if sources %}
-        <p class="mt-3 leading-relaxed"><strong class="font-semibold text-slate-900">Pedoman yang dipakai sekarang:</strong> {{ sources|map(attribute='title')|join(', ') }}.</p>
+        <p class="mt-3"><strong class="font-semibold ">Pedoman yang dipakai sekarang:</strong> {{ sources|map(attribute='title')|join(', ') }}.</p>
         {% endif %}
         {% call teknis('Detail teknis chatbot') %}
         <p>Metodenya disebut <em>Retrieval-Augmented Generation</em> (RAG): cari dulu di sumber, baru susun jawaban.</p>
         <p>Pertanyaan dan setiap bagian pedoman diubah menjadi deretan angka (vektor), yaitu <em>embedding</em> bila layanannya tersedia, atau TF-IDF sebagai cadangan. Kedekatannya dihitung dengan <em>Cosine Similarity</em>:</p>
-        <p class="overflow-x-auto rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs">cos(A, B) = (A · B) / (‖A‖ × ‖B‖)</p>
+        <p class="rumus">cos(A, B) = (A · B) / (‖A‖ × ‖B‖)</p>
         <p>Paling banyak empat bagian terdekat dipakai sebagai bahan jawaban. Nilai kemiripan hanya menunjukkan seberapa dekat teksnya dengan pertanyaan, <strong class="font-semibold">bukan seberapa benar jawabannya</strong>. Karena itu angkanya tidak ditampilkan di percakapan.</p>
         <p>Jawaban dirangkai oleh model bahasa (LLM) bila tersedia. Bila tidak, sistem menampilkan kutipan pedomannya langsung.</p>
         {% if user %}<p>Penyusun jawaban yang dipasang saat ini: {{ provider_label }}. Saat ini ada {{ chunk_count }} bagian pedoman yang bisa dicari.</p>{% endif %}
         {% endcall %}
     </section>
 
-    <section id="checker" class="mt-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <h2 class="text-lg font-bold text-slate-900">Bagaimana dokumen diperiksa</h2>
-        <p class="mt-3 leading-relaxed">Sistem membaca pengaturan yang tersimpan di berkas Word, lalu membandingkannya dengan standar format yang Anda pilih:</p>
-        <ul class="mt-2 list-disc space-y-1 pl-5 leading-relaxed">
+    <section id="checker" class="mt-11 scroll-mt-4">
+        <h2 class="judul-2">Bagaimana dokumen diperiksa</h2>
+        <p class="mt-3">Sistem membaca pengaturan yang tersimpan di berkas Word, lalu membandingkannya dengan standar format yang Anda pilih:</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5">
             <li>ukuran kertas dan keempat margin;</li>
             <li>jenis font, ukuran font, dan spasi baris isi;</li>
             <li>ejaan yang tidak sesuai KBBI;</li>
             <li>istilah asing yang belum dicetak miring.</li>
         </ul>
-        <h3 class="mt-5 font-semibold text-slate-900">Yang tidak diperiksa</h3>
-        <ul class="mt-2 list-disc space-y-1 pl-5 leading-relaxed">{% include "partials/belum_diperiksa.html" %}</ul>
+        <figure class="contoh-halaman">
+            <div>{{ lembar({'width': 21, 'height': 29.7, 'box': (21, 29.7), 'a4': (21, 29.7), 'paper_ok': True,
+                'margins': {'left': 4, 'right': 2.5, 'top': 2.5, 'bottom': 2.5},
+                'wrong': [{'side': 'left', 'label': 'kiri', 'actual': 4, 'std': 3, 'std_at': 3, 'at': 4, 'from': 3, 'size': 1, 'n': none}]},
+                [{'head': 'BAB I PENDAHULUAN', 'rows': '', 'parts': [{'cut_start': False, 'cut_end': False, 'segments': [
+                    {'text': 'Pada ', 'n': none}, {'text': 'praktek', 'n': 1}, {'text': ' di kampus, mahasiswa mengurus berkas magang sebelum menyusun laporan.', 'n': none}]}]}],
+                'Contoh halaman dengan margin kiri 4 cm, seharusnya 3 cm, dan kata praktek yang ditandai') }}</div>
+            <figcaption>Contoh hasil. Garis merah putus-putus adalah batas menurut standar, garis merah penuh adalah margin di dokumen, dan arsirannya selisih keduanya. Kata yang perlu diperiksa digarisbawahi.</figcaption>
+        </figure>
+        <h3 class="mt-6 font-bold">Yang tidak diperiksa</h3>
+        <ul class="mt-2 list-disc space-y-1 pl-5">{% include "partials/belum_diperiksa.html" %}</ul>
         {% call teknis('Detail teknis pemeriksaan') %}
-        <p>Berkas .docx berisi dokumen XML yang dibaca dengan pustaka <span class="font-mono text-xs">python-docx</span>. Word menyimpan ukuran dalam satuan Twips dan EMU, lalu sistem mengubahnya ke sentimeter:</p>
-        <p class="overflow-x-auto rounded-lg bg-slate-50 px-3 py-2 font-mono text-xs">1 inci = 2,54 cm = 1.440 Twips = 914.400 EMU<br>cm = (Twips / 1.440) × 2,54</p>
+        <p>Berkas .docx berisi dokumen XML yang dibaca dengan pustaka <span>python-docx</span>. Word menyimpan ukuran dalam satuan Twips dan EMU, lalu sistem mengubahnya ke sentimeter:</p>
+        <p class="rumus">1 inci = 2,54 cm = 1.440 Twips = 914.400 EMU<br>cm = (Twips / 1.440) × 2,54</p>
         <p>Ejaan dibandingkan dengan sekitar {{ kbbi_thousands }} ribu kata dasar KBBI, daftar kata tidak baku, dan pola salah ketik yang umum, seperti huruf tertukar. Istilah asing dikenali dari daftar istilah, lalu diperiksa apakah hurufnya miring.</p>
         <p>Pemeriksaan ini berbasis aturan, tanpa model AI. Dokumen yang sama dengan standar yang sama selalu memberi hasil yang sama.</p>
         {% endcall %}
     </section>
 
-    <section id="skor" class="mt-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <h2 class="text-lg font-bold text-slate-900">Bagaimana skor dihitung</h2>
-        <p class="mt-3 leading-relaxed">Skor dimulai dari 100. Setiap temuan mengurangi poin di bagiannya, dan poin satu bagian tidak bisa kurang dari nol.</p>
-        <table class="mt-3 w-full max-w-lg text-left text-sm">
-            <thead class="text-xs text-slate-600 border-b border-slate-200">
-                <tr><th scope="col" class="py-2 pr-3">Bagian</th><th scope="col" class="py-2 pr-3 text-right">Poin maksimal</th><th scope="col" class="py-2 text-right">Potongan per temuan</th></tr>
+    <section id="skor" class="mt-11 scroll-mt-4">
+        <h2 class="judul-2">Bagaimana skor dihitung</h2>
+        <p class="mt-3">Skor dimulai dari 100. Setiap temuan mengurangi poin di bagiannya, dan poin satu bagian tidak bisa kurang dari nol.</p>
+        <table class="tabel mt-3">
+            <thead>
+                <tr><th scope="col">Bagian</th><th scope="col">Poin maksimal</th><th scope="col">Potongan per temuan</th></tr>
             </thead>
-            <tbody class="divide-y divide-slate-100">
+            <tbody>
                 {% for part in score_parts %}
-                <tr><th scope="row" class="py-2 pr-3 font-normal">{{ part.label }}</th><td class="py-2 pr-3 text-right">{{ part.max | angka }}</td><td class="py-2 text-right">{{ part.per_issue | angka }}</td></tr>
+                <tr><th scope="row">{{ part.label }}</th><td>{{ part.max | angka }}</td><td>{{ part.per_issue | angka }}</td></tr>
                 {% endfor %}
             </tbody>
         </table>
-        <p class="mt-3 leading-relaxed">Skor membantu melihat kemajuan revisi. Skor tinggi tidak berarti siap cetak: satu margin yang salah saja sudah membuat status dokumen menjadi "Belum siap cetak".</p>
+        <p class="mt-3">Skor membantu melihat kemajuan revisi. Skor tinggi tidak berarti siap cetak: satu margin yang salah saja sudah membuat status dokumen menjadi "Belum siap cetak".</p>
     </section>
 
-    <section id="data" class="mt-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
-        <h2 class="text-lg font-bold text-slate-900">Data Anda</h2>
-        <ul class="mt-3 list-disc space-y-2 pl-5 leading-relaxed">
+    <section id="data" class="mt-11 scroll-mt-4">
+        <h2 class="judul-2">Data Anda</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5">
             <li>Berkas Word diperiksa di server Lulusin dan tidak disimpan. Yang disimpan adalah nama berkas, hasil pemeriksaan, dan kutipan pendek di sekitar temuan.</li>
             <li>Percakapan chatbot disimpan di akun Anda dan bisa Anda hapus dari daftar riwayat.</li>
             <li>Pertanyaan chatbot dapat dikirim ke layanan AI di luar kampus untuk diproses. Jangan menulis data pribadi di sana.</li>
         </ul>
     </section>
 
-    <p class="mt-5 leading-relaxed">Lulusin adalah alat bantu. Bila hasilnya berbeda dengan buku pedoman atau arahan dosen pembimbing, ikuti buku pedoman dan dosen Anda.</p>
+    <p class="mt-5">Lulusin adalah alat bantu. Bila hasilnya berbeda dengan buku pedoman atau arahan dosen pembimbing, ikuti buku pedoman dan dosen Anda.</p>
     <p class="mt-4">
         {% if user %}
-        <a href="/chatbot" class="font-semibold text-ibikkg-700 underline">Buka chatbot</a> <span aria-hidden="true">•</span>
-        <a href="/checker" class="font-semibold text-ibikkg-700 underline">Periksa dokumen</a>
+        <a href="/chatbot" class="tautan">Tanya pedoman</a> atau
+        <a href="/checker" class="tautan">periksa dokumen</a>
         {% else %}
-        <a href="/login" class="font-semibold text-ibikkg-700 underline">Kembali ke halaman masuk</a>
+        <a href="/login" class="tautan">Kembali ke halaman masuk</a>
         {% endif %}
     </p>
 </article>
+</div>
 {% endblock %}

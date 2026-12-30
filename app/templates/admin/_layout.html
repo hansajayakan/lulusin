@@ -1,21 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Admin — {{ app_name }}{% endblock %}
+{% set tabs = [('dashboard','/admin','Ringkasan'),('guidelines','/admin/guidelines','Pedoman'),('formats','/admin/formats','Standar format'),('users','/admin/users','Akun pengguna'),('sessions','/admin/sessions','Sesi aktif'),('audit','/admin/audit','Jejak audit')] %}
+{% block title %}{% for key, _, label in tabs if key == admin_tab %}{{ label }}, {% endfor %}Admin — {{ app_name }}{% endblock %}
 
 {% block content %}
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <div class="flex flex-wrap items-center gap-1.5 mb-5 text-sm border-b border-slate-200 pb-3">
-        {% set tabs = [('dashboard','/admin','Ringkasan'),('guidelines','/admin/guidelines','Manajemen Pedoman'),('formats','/admin/formats','Standar Format'),('users','/admin/users','Akun Pengguna'),('sessions','/admin/sessions','Sesi Aktif'),('audit','/admin/audit','Jejak Audit')] %}
+<div class="isi pb-12 pt-3">
+    <nav class="saring mb-7" aria-label="Menu admin">
         {% for key, href, label in tabs %}
-        <a href="{{ href }}"
-           class="px-3.5 py-2 rounded-lg font-medium transition {{ 'bg-ibikkg-900 text-white' if admin_tab == key else 'text-slate-600 hover:bg-slate-100' }}">{{ label }}</a>
+        <a href="{{ href }}"{% if admin_tab == key %} aria-current="page"{% endif %}>{{ label }}</a>
         {% endfor %}
-    </div>
+    </nav>
 
     {% if ok %}
-    <div role="status" tabindex="-1" data-flash class="focus:outline-none mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">{{ ok }}</div>
+    <div role="status" tabindex="-1" data-flash class="pesan-baik focus:outline-none mb-6">{{ ok }}</div>
     {% endif %}
     {% if err %}
-    <div role="alert" tabindex="-1" data-flash class="focus:outline-none mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">{{ err }}</div>
+    <div role="alert" tabindex="-1" data-flash class="pesan-galat focus:outline-none mb-6">{{ err }}</div>
     {% endif %}
 
     {% if ok or err %}

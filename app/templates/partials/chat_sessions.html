@@ -1,14 +1,11 @@
 {% for s in sessions %}
-<div
-    class="group flex items-center justify-between rounded-xl px-3 py-2 text-xs transition {{ 'bg-ibikkg-100 text-ibikkg-900 font-semibold' if active_session and active_session.id == s.id else 'hover:bg-slate-50 text-slate-600' }}">
-    <a href="/chatbot?session_id={{ s.id }}" class="truncate flex-1 pr-2" title="{{ s.title }}">{{ s.title }}</a>
-    <button type="button" hx-delete="/api/chat/session/{{ s.id }}" hx-confirm="Hapus sesi konsultasi ini?"
-        aria-label="Hapus sesi"
-        class="opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus:opacity-100 text-slate-600 hover:text-red-600 font-bold px-1">
-        &times;
+{% set aktif = active_session and active_session.id == s.id %}
+<div class="sesi {{ 'aktif' if aktif }}">
+    <a href="/chatbot?session_id={{ s.id }}" title="{{ s.title }}"{% if aktif %} aria-current="true"{% endif %}>{{ s.title }}</a>
+    <button type="button" hx-delete="/api/chat/session/{{ s.id }}" hx-confirm="Hapus percakapan ini?" aria-label="Hapus percakapan {{ s.title }}">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
     </button>
 </div>
 {% else %}
-<p class="text-xs text-slate-500 p-4 text-center">Belum ada sesi. Mulai ajukan pertanyaan di panel
-    kanan.</p>
+<p class="redup py-2 text-[15px]">Belum ada percakapan.</p>
 {% endfor %}

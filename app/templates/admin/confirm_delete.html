@@ -1,12 +1,12 @@
 {% extends "admin/_confirm_layout.html" %}
 {% block confirm_title %}{{ 'Hapus akun ini selamanya?' if single else 'Hapus ' ~ targets|length ~ ' akun mahasiswa selamanya?' }}{% endblock %}
 {% block confirm_body %}
-<ul class="max-h-72 overflow-y-auto rounded-xl bg-slate-50 border border-slate-200 divide-y divide-slate-200" {% if not single %}tabindex="0" aria-label="Akun yang akan dihapus"{% endif %}>
+<ul class="max-h-72 overflow-y-auto border-y border-[#b3c3d9] divide-y divide-[#b3c3d9]" {% if not single %}tabindex="0" aria-label="Akun yang akan dihapus"{% endif %}>
     {% for u in targets %}
-    <li class="px-3.5 py-2.5 break-words">
-        <div class="font-semibold text-slate-900">{{ u.full_name }}</div>
+    <li class="py-2.5 break-words">
+        <div class="font-semibold">{{ u.full_name }}</div>
         <div>{{ u.email }}</div>
-        <div class="text-xs text-slate-600">NIM/NIDN {{ u.nim }} • {{ u.program_studi }}</div>
+        <div class="redup text-sm">NIM/NIDN {{ u.nim }}, {{ u.program_studi }}</div>
     </li>
     {% endfor %}
 </ul>
@@ -15,22 +15,22 @@
 {% endif %}
 <p>Yang ikut terhapus: <strong>{{ counts.chats }} percakapan Chatbot</strong> dan <strong>{{ counts.checks }} hasil pemeriksaan dokumen</strong>. Data ini tidak bisa dikembalikan.</p>
 {% if single and single.is_active %}
-<form action="/admin/users/{{ single.id }}/deactivate" method="post" data-once class="p-3.5 rounded-xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+<form action="/admin/users/{{ single.id }}/deactivate" method="post" data-once class="flex flex-wrap items-center justify-between gap-3 border-b border-[#b3c3d9] pb-5">
     <input type="hidden" name="next" value="{{ back_url }}" />
     <p class="flex-1 min-w-[220px]">Hanya ingin menutup aksesnya? Nonaktifkan saja. Datanya tetap ada dan akun bisa diaktifkan lagi.</p>
-    <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Nonaktifkan saja</button>
+    <button type="submit" class="tombol">Nonaktifkan saja</button>
 </form>
 {% endif %}
 <form action="{{ action_url }}" method="post" data-once>
     <input type="hidden" name="next" value="{{ back_url }}" />
     {% if not single %}{% for u in targets + skipped %}<input type="hidden" name="ids" value="{{ u.id }}" />{% endfor %}{% endif %}
-    <label for="confirm-text" class="block mb-1">Untuk melanjutkan, ketik {{ 'NIM/NIDN akun ini:' if single else 'teks ini:' }} <strong class="text-slate-900 break-words">{{ phrase }}</strong></label>
+    <label for="confirm-text" class="block mb-1">Untuk melanjutkan, ketik {{ 'NIM/NIDN akun ini:' if single else 'teks ini:' }} <strong class="break-words">{{ phrase }}</strong></label>
     <input type="text" id="confirm-text" name="confirm_text" required autocomplete="off" autocapitalize="off" spellcheck="false"
            {% if confirm_error %}aria-invalid="true" autofocus{% endif %}
-           class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-base" />
-    <div class="mt-4 flex flex-wrap gap-2">
-        <button type="submit" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold">{{ 'Hapus selamanya' if single else 'Hapus ' ~ targets|length ~ ' akun selamanya' }}</button>
-        <a href="{{ back_url }}" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Batal</a>
+           class="isian" />
+    <div class="aksi mt-4">
+        <button type="submit" class="tombol bahaya">{{ 'Hapus selamanya' if single else 'Hapus ' ~ targets|length ~ ' akun selamanya' }}</button>
+        <a href="{{ back_url }}" class="tombol">Batal</a>
     </div>
 </form>
 {% endblock %}
