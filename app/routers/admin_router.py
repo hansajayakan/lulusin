@@ -16,6 +16,7 @@ from app.database import get_db
 from app.models import (
     AdminAuditLog,
     ChatMessage,
+    ChatSession,
     DocumentCheck,
     FormatProfile,
     GuidelineDocument,
@@ -45,6 +46,16 @@ def _render(request: Request, name: str, admin: User, **ctx) -> HTMLResponse:
         "err": request.query_params.get("err"),
     })
     return templates.TemplateResponse(request=request, name=name, context=ctx)
+
+
+def _confirm(request: Request, admin: User, tab: str, name: str, back: str, error: str | None = None, **ctx) -> HTMLResponse:
+    """Halaman konfirmasi tindakan berisiko. Dirender server agar tetap menjaga walau JavaScript mati."""
+    return _render(request, f"admin/confirm_{name}.html", admin, admin_tab=tab, back_url=back,
+                   confirm_error=error, **ctx)
+
+
+def _phrase_matches(typed: str, expected: str) -> bool:
+    return " ".join(typed.split()).casefold() == " ".join(expected.split()).casefold()
 
 
 def _safe_next(next_url: Optional[str], default: str) -> str:
@@ -318,6 +329,7 @@ async def user_revoke_sessions(user_id: int, request: Request, next: str = Form(
 
 @router.post("/users/{user_id}/role")
 async def user_set_role(user_id: int, request: Request, role: str = Form(...), next: str = Form(""),
+                        confirm: str = Form(""), from_role: str = Form(""),
                         admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     target = _get_target(db, user_id)
     if not target:
@@ -331,10 +343,23 @@ async def user_set_role(user_id: int, request: Request, role: str = Form(...), n
     if target.role == "admin" and role != "admin" and _active_admin_count(db) <= 1:
         return _back(next, "/admin/users", err="Tidak dapat menurunkan satu-satunya Admin aktif.")
     old = target.role
+    # Memberi atau mencabut hak Admin harus dikonfirmasi; from_role menolak halaman yang sudah basi
+    if "admin" in (old, role) and (confirm != "ya" or from_role != old):
+        stale = "Peran akun ini berubah sejak halaman dibuka. Periksa lagi sebelum melanjutkan." if confirm == "ya" else None
+        return _confirm(request, admin, "users", "role", _safe_next(next, "/admin/users"), stale,
+                        target=target, new_role=role)
     target.role = role
     db.commit()
     _audit(db, request, admin, "akun.ubah_peran", target.email, f"{old} -> {role}")
     return _back(next, "/admin/users", ok=f"Peran {target.email} diubah: {ROLE_LABELS.get(old, old)} → {ROLE_LABELS[role]}.")
+
+
+def _user_data_counts(db: Session, user_ids: List[int]) -> dict:
+    """Data yang ikut hilang bila akun-akun ini dihapus."""
+    return {
+        "chats": db.query(ChatSession).filter(ChatSession.user_id.in_(user_ids)).count(),
+        "checks": db.query(DocumentCheck).filter(DocumentCheck.user_id.in_(user_ids)).count(),
+    }
 
 
 def _delete_user(db: Session, target: User) -> None:
@@ -347,7 +372,7 @@ def _delete_user(db: Session, target: User) -> None:
 
 
 @router.post("/users/{user_id}/delete")
-async def user_delete(user_id: int, request: Request, next: str = Form(""),
+async def user_delete(user_id: int, request: Request, next: str = Form(""), confirm_text: Optional[str] = Form(None),
                       admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     target = _get_target(db, user_id)
     if not target:
@@ -357,6 +382,11 @@ async def user_delete(user_id: int, request: Request, next: str = Form(""),
     if target.role == "admin":
         return _back(next, "/admin/users", err="Akun Admin tidak dapat dihapus. Turunkan perannya lebih dulu.")
     email, nim = target.email, target.nim
+    if confirm_text is None or not _phrase_matches(confirm_text, nim):
+        error = None if confirm_text is None else "NIM/NIDN yang diketik belum cocok. Akun belum dihapus."
+        return _confirm(request, admin, "users", "delete", _safe_next(next, "/admin/users"), error,
+                        targets=[target], skipped=[], counts=_user_data_counts(db, [target.id]), phrase=nim,
+                        action_url=f"/admin/users/{target.id}/delete", single=target)
     _delete_user(db, target)
     db.commit()
     _audit(db, request, admin, "akun.hapus", email, f"NIM/NIDN {nim}; seluruh riwayat chat & pemeriksaan ikut terhapus")
@@ -365,18 +395,27 @@ async def user_delete(user_id: int, request: Request, next: str = Form(""),
 
 @router.post("/users/bulk-delete")
 async def users_bulk_delete(request: Request, ids: List[int] = Form(default=[]), next: str = Form(""),
+                            confirm_text: Optional[str] = Form(None),
                             admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     if not ids:
         return _back(next, "/admin/users", err="Belum ada akun yang dipilih.")
-    targets = db.query(User).filter(User.id.in_(ids)).all()
+    targets = db.query(User).filter(User.id.in_(ids)).order_by(User.full_name, User.id).all()
     deletable = [u for u in targets if u.role == "mahasiswa" and u.id != admin.id]
     skipped = len(targets) - len(deletable)
+    if not deletable:
+        return _back(next, "/admin/users", err="Tidak ada akun Mahasiswa yang bisa dihapus dari pilihan Anda.")
+    phrase = f"HAPUS {len(deletable)}"  # jumlah ikut diketik, jadi daftar yang berubah harus diperiksa ulang
+    if confirm_text is None or not _phrase_matches(confirm_text, phrase):
+        error = None if confirm_text is None else f"Teks yang diketik belum cocok dengan {phrase}. Belum ada akun yang dihapus."
+        return _confirm(request, admin, "users", "delete", _safe_next(next, "/admin/users"), error,
+                        targets=deletable, skipped=[u for u in targets if u not in deletable],
+                        counts=_user_data_counts(db, [u.id for u in deletable]), phrase=phrase,
+                        action_url="/admin/users/bulk-delete", single=None)
+    emails = [u.email for u in deletable]
     for u in deletable:
         _delete_user(db, u)
     db.commit()
-    if deletable:
-        _audit(db, request, admin, "akun.hapus_massal", f"{len(deletable)} akun mahasiswa",
-               ", ".join(u.email for u in deletable)[:2000])
+    _audit(db, request, admin, "akun.hapus_massal", f"{len(emails)} akun mahasiswa", ", ".join(emails)[:2000])
     msg = f"{len(deletable)} akun mahasiswa dihapus."
     if skipped:
         msg += f" {skipped} akun dilewati (hanya akun Mahasiswa yang dapat dihapus massal)."
@@ -487,14 +526,25 @@ async def format_save(
 
 
 @router.post("/formats/{profile_id}/default")
-async def format_make_default(profile_id: int, request: Request, admin: User = Depends(require_admin),
-                              db: Session = Depends(get_db)):
+async def format_make_default(profile_id: int, request: Request, confirm: str = Form(""), state: str = Form(""),
+                              admin: User = Depends(require_admin), db: Session = Depends(get_db)):
     prof = db.get(FormatProfile, profile_id)
     if not prof:
         return _back(None, "/admin/formats", err="Profil tidak ditemukan.")
+    if prof.is_default:
+        return _back(None, "/admin/formats", ok=f"'{prof.name}' sudah menjadi standar default.")
+    if not prof.is_active:
+        return _back(None, "/admin/formats", err="Aktifkan profil ini lebih dulu sebelum menjadikannya default.")
+    change = fps.default_change(db, prof)
+    if confirm != "ya" or state != change["state"]:
+        stale = "Data standar berubah sejak halaman dibuka. Periksa lagi sebelum melanjutkan." if confirm == "ya" else None
+        return _confirm(request, admin, "formats", "default", "/admin/formats", stale, change=change)
+    old_name = change["old"].name if change["old"] else "-"
+    diff = "; ".join(f"{r['label']}: {r['old']} -> {r['new']}" for r in change["rows"] if r["changed"])
     fps.set_default(db, prof)
-    _audit(db, request, admin, "format.jadikan_default", f"#{prof.id} {prof.name}")
-    return _back(None, "/admin/formats", ok=f"'{prof.name}' menjadi standar default.")
+    _audit(db, request, admin, "format.jadikan_default", f"#{prof.id} {prof.name}",
+           f"sebelumnya {old_name}; {diff or 'nilai standar sama'}")
+    return _back(None, "/admin/formats", ok=f"'{prof.name}' menjadi standar default, menggantikan '{old_name}'.")
 
 
 @router.post("/formats/{profile_id}/toggle")

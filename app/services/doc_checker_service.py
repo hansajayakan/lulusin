@@ -117,6 +117,56 @@ _FRONT_BACK_TITLES = {
     "KATA PENGANTAR", "ABSTRAK", "ABSTRACT", "DAFTAR ISI", "DAFTAR TABEL", "DAFTAR GAMBAR",
     "DAFTAR LAMPIRAN", "DAFTAR PUSTAKA",
 }
+_LIST_TITLES = {"DAFTAR ISI", "DAFTAR TABEL", "DAFTAR GAMBAR", "DAFTAR LAMPIRAN"}
+_TOC_STYLE_RE = re.compile(r"^(?:TOC \d|TABLE OF FIGURES)", re.IGNORECASE)
+_BARE_BAB_RE = re.compile(r"BAB\s*[IVX]+:?", re.IGNORECASE)
+# Nomor halaman yang hanya dipisah spasi; dipercaya hanya di dalam daftar isi, pada baris bab/subbab/judul
+_LOOSE_PAGE_RE = re.compile(r"\s\d{1,3}$")
+_LOOSE_FRONT_RE = re.compile(r"\s(?:\d{1,3}|[ivxlc]+)$", re.IGNORECASE)  # KATA PENGANTAR ii
+
+
+def mark_toc_lines(rows: List[Tuple[str, str]]) -> List[bool]:
+    """
+    Menandai entri daftar isi, mis. "BAB I PENDAHULUAN ... 1", agar tidak dikira judul bab yang asli.
+    rows: (teks paragraf, nama gaya) seluruh paragraf secara berurutan.
+    """
+    rows = [(raw.strip(), style) for raw, style in rows]
+
+    def has_page(raw: str, style: str) -> bool:
+        """Entri yang bentuknya jelas: gaya TOC Word, atau titik-titik/tab lalu nomor halaman."""
+        return bool(_TOC_STYLE_RE.match(style)) or (
+            bool(_TOC_LINE_RE.search(raw)) and not _BARE_BAB_RE.fullmatch(raw))
+
+    flags: List[bool] = []
+    in_toc = body_started = False
+    for i, (raw, style) in enumerate(rows):
+        if not raw:
+            flags.append(False)
+            continue
+        is_bab = bool(_BAB_RE.match(raw))
+        loose_re = _LOOSE_PAGE_RE if is_bab or _SUBBAB_RE.match(raw) else _LOOSE_FRONT_RE
+        base = re.sub(r"\s+", " ", loose_re.sub("", _TOC_LINE_RE.sub("", raw))).rstrip(" .…").upper()
+        is_title = is_bab or base in _FRONT_BACK_TITLES
+        numbered = bool(_SUBBAB_RE.match(raw))
+        entry = has_page(raw, style)
+        if in_toc and not entry:
+            entry = (is_title or numbered) and bool(loose_re.search(raw))
+            if not entry and is_title and base not in _LIST_TITLES:
+                # Judul bab di daftar isi kadang ditulis tanpa nomor halaman; baris sesudahnya tetap entri
+                following = next(((r, s) for r, s in rows[i + 1:] if r), None)
+                entry = following is not None and (
+                    has_page(*following)
+                    or bool(_SUBBAB_RE.match(following[0]) and _LOOSE_PAGE_RE.search(following[0])))
+        elif entry and not _TOC_STYLE_RE.match(style):
+            # Di luar daftar isi, tab lalu angka bisa saja teks biasa; hanya judul yang pasti entri
+            entry = is_title
+        flags.append(entry)
+        if entry:
+            in_toc = in_toc or not body_started
+        elif is_title:
+            in_toc = base in _LIST_TITLES
+            body_started = body_started or is_bab
+    return flags
 
 
 def _shorten(text: str, limit: int) -> str:
@@ -445,7 +495,7 @@ class DocumentQualityCheckerService:
             pass
         return None
 
-    def _build_locations(self, doc) -> Tuple[List[str], List[Tuple[str, str]]]:
+    def _build_locations(self, doc, toc_lines: List[bool]) -> Tuple[List[str], List[Tuple[str, str]]]:
         """
         Letak setiap paragraf (bab, subbab, paragraf ke-n di bawah judul itu) dan bab/subbab setiap
         tabel. "Paragraf 128" tidak bisa dicari di Word, sedangkan judul bab terlihat di dokumen.
@@ -469,7 +519,9 @@ class DocumentQualityCheckerService:
                 continue
             style = (para.style.name or "") if para.style else ""
             n_words = len(text.split())
-            toc_line = style.upper().startswith("TOC") or bool(_TOC_LINE_RE.search(raw))
+            toc_line = (
+                toc_lines[len(para_locs)] or style.upper().startswith("TOC") or bool(_TOC_LINE_RE.search(raw))
+            )
             is_title = not toc_line and n_words <= 20 and not text.endswith((".", ";", ","))
 
             if is_title and _BAB_RE.match(text):
@@ -877,7 +929,8 @@ class DocumentQualityCheckerService:
         in_english_abstract = False
         body_started = False
         preface_started = False
-        para_locs, table_heads = self._build_locations(doc)
+        toc_lines = mark_toc_lines([(p.text, (p.style.name or "") if p.style else "") for p in doc.paragraphs])
+        para_locs, table_heads = self._build_locations(doc, toc_lines)
 
         for p_idx, para in enumerate(doc.paragraphs, start=1):
             text = para.text.strip()
@@ -888,13 +941,17 @@ class DocumentQualityCheckerService:
             total_words += len(words_in_para)
             upper_norm = re.sub(r"\s+", " ", text.upper())
 
+            # Entri daftar isi bukan awal bab dan bukan teks naskah
+            if toc_lines[p_idx - 1]:
+                continue
+
             # Deteksi perpindahan zona dokumen
             if upper_norm.startswith("KATA PENGANTAR") or upper_norm == "ABSTRAK":
                 preface_started = True
                 in_toc = False
                 in_english_abstract = False
                 continue
-            if upper_norm in ("DAFTAR ISI", "DAFTAR TABEL", "DAFTAR GAMBAR", "DAFTAR LAMPIRAN"):
+            if upper_norm in _LIST_TITLES:
                 in_toc = True
                 continue
             if upper_norm == "ABSTRACT":

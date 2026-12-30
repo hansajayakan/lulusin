@@ -1,11 +1,14 @@
 """Profil standar format per program studi untuk Document Quality Checker."""
+import hashlib
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import FormatProfile
+from app.models import FormatProfile, User
+from app.schemas import PROGRAM_STUDI_OPTIONS
 
 DEFAULT_PROFILE_NAME = "IBI KKG - Teknik Informatika (bawaan)"
 
@@ -102,6 +105,39 @@ def profile_for_prodi(db: Session, program_studi: str) -> Optional[FormatProfile
         if p.program_studi and p.program_studi.strip().lower() == key:
             return p
     return default_profile(db)
+
+
+def default_change(db: Session, new: FormatProfile) -> dict:
+    """
+    Dampak menjadikan `new` standar default: nilai lama ke baru, serta prodi yang memakai default karena
+    tidak punya profil aktif sendiri. `state` berubah bila salah satu profil diubah setelah halaman dibuka.
+    """
+    old = default_profile(db)
+    own = {p.program_studi.strip().lower() for p in active_profiles(db) if (p.program_studi or "").strip()}
+    counts = dict(
+        db.query(User.program_studi, func.count(User.id))
+        .filter(User.role == "mahasiswa").group_by(User.program_studi).all()
+    )
+    names = list(PROGRAM_STUDI_OPTIONS) + sorted(p for p in counts if p not in PROGRAM_STUDI_OPTIONS)
+    affected = [(p, counts.get(p, 0)) for p in names if p.strip().lower() not in own]
+
+    def num(unit: str):
+        return lambda v: f"{v:g}".replace(".", ",") + unit
+
+    fields = (
+        ("Margin kiri", "margin_left_cm", num(" cm")), ("Margin kanan", "margin_right_cm", num(" cm")),
+        ("Margin atas", "margin_top_cm", num(" cm")), ("Margin bawah", "margin_bottom_cm", num(" cm")),
+        ("Toleransi margin", "tolerance_cm", num(" cm")), ("Ukuran font", "font_size_pt", num(" pt")),
+        ("Spasi baris", "line_spacing", num(" spasi")),
+        ("Font skripsi", "fonts_skripsi", str), ("Font magang", "fonts_magang", str),
+    )
+    rows = []
+    for label, attr, fmt in fields:
+        before, after = (fmt(getattr(old, attr)) if old else "-"), fmt(getattr(new, attr))
+        rows.append({"label": label, "old": before, "new": after, "changed": before != after})
+    raw_state = repr([(old.id if old else None), new.id, rows, affected])
+    return {"old": old, "new": new, "rows": rows, "affected": affected,
+            "state": hashlib.sha256(raw_state.encode()).hexdigest()[:16]}
 
 
 def prodi_notice(db: Session, profile: Optional[FormatProfile], program_studi: str) -> Optional[str]:

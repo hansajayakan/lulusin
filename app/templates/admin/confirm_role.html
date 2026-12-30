@@ -1,0 +1,23 @@
+{% extends "admin/_confirm_layout.html" %}
+{% block confirm_title %}{{ 'Jadikan akun ini Admin?' if new_role == 'admin' else 'Cabut hak Admin akun ini?' }}{% endblock %}
+{% block confirm_body %}
+<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 break-words">
+    <div class="font-semibold text-slate-900">{{ target.full_name }}</div>
+    <div>{{ target.email }}</div>
+    <div class="text-xs text-slate-600">NIM/NIDN {{ target.nim }}</div>
+    <div class="mt-2">Peran: {{ role_labels.get(target.role, target.role) }} &rarr; <strong>{{ role_labels[new_role] }}</strong></div>
+</div>
+{% if new_role == 'admin' %}
+<p>Admin bisa menghapus akun, mengganti pedoman yang dipakai Chatbot, mengubah standar format, dan mengangkat Admin lain. Berikan hanya kepada staf yang memang mengelola Lulusin.</p>
+{% else %}
+<p>Akun ini tidak bisa lagi membuka panel Admin. Akun dan riwayatnya tetap ada.</p>
+{% endif %}
+<form action="/admin/users/{{ target.id }}/role" method="post" data-once class="flex flex-wrap gap-2">
+    <input type="hidden" name="next" value="{{ back_url }}" />
+    <input type="hidden" name="role" value="{{ new_role }}" />
+    <input type="hidden" name="from_role" value="{{ target.role }}" />
+    <input type="hidden" name="confirm" value="ya" />
+    <button type="submit" class="px-4 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">{{ 'Ya, jadikan Admin' if new_role == 'admin' else 'Ya, cabut hak Admin' }}</button>
+    <a href="{{ back_url }}" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Batal</a>
+</form>
+{% endblock %}
