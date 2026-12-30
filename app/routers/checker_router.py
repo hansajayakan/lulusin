@@ -3,6 +3,7 @@ import html
 import io
 import json
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -19,7 +20,7 @@ from app.services.doc_checker_service import (
     group_issues,
     score_breakdown,
 )
-from app.services.revision_view_service import revision_view, standard_figure
+from app.services.revision_view_service import manuscript_marks, revision_view, standard_figure
 from app.templating import templates
 
 router = APIRouter(tags=["Automatic Document Quality Checker"])
@@ -88,6 +89,9 @@ def _get_own_check(db: Session, user: User, check_id: int) -> DocumentCheck:
 def report_from_row(row: DocumentCheck) -> dict:
     """Satu-satunya sumber data laporan, sehingga hasil baru, riwayat, dan refresh selalu sama."""
     summary = json.loads(row.summary_json) if row.summary_json else {}
+    anchors = summary.get("anchors") or []
+    if len(anchors) != len(row.issues):  # hasil versi lama: letaknya di naskah tidak tercatat
+        anchors = [None] * len(row.issues)
     issues = [
         {
             "category": i.category,
@@ -97,14 +101,19 @@ def report_from_row(row: DocumentCheck) -> dict:
             "expected_standard": i.expected_standard,
             "suggestion": i.suggestion,
             "context_snippet": i.context_snippet or "",
+            "anchor": anchor,
         }
-        for i in row.issues
+        for i, anchor in zip(row.issues, anchors)
     ]
     standard = summary.get("standard")  # kosong pada hasil dari versi lama
     spacing = sum(1 for i in issues if i["found_value"].startswith("Spasi baris:"))
     fonts = sum(1 for i in issues if i["category"] == "Font & Spasi") - spacing
     rows = group_issues(issues)
     sections = summary.get("sections", [])
+    view = revision_view(rows, sections, {
+        "Tata Letak": row.layout_issues, "Font & Spasi": row.font_spacing_issues,
+        "Typo KBBI": row.typo_issues, "Istilah Asing": row.italic_issues,
+    })
     return {
         "filename": row.filename,
         "doc_type": row.doc_type,
@@ -129,10 +138,8 @@ def report_from_row(row: DocumentCheck) -> dict:
         "prodi_notice": summary.get("prodi_notice"),
         "maybe_truncated": not standard and (fonts >= LEGACY_FONT_CAP or spacing >= LEGACY_SPACING_CAP),
         "rows": rows,
-        "view": revision_view(rows, sections, {
-            "Tata Letak": row.layout_issues, "Font & Spasi": row.font_spacing_issues,
-            "Typo KBBI": row.typo_issues, "Istilah Asing": row.italic_issues,
-        }),
+        "view": view,
+        "manuscript": manuscript_marks(rows, sections, summary.get("file")),
     }
 
 
@@ -273,6 +280,9 @@ async def analyze_document(
                 "sections": report["sections"],
                 "standard": report["standard"],
                 "body_detected": report["body_detected"],
+                # Letak temuan dan sidik berkas, supaya naskah bisa ditandai di browser tanpa menyimpan isinya
+                "anchors": [item["anchor"] for item in report["issues"]],
+                "file": {"size": size, "crc": zlib.crc32(raw_bytes)},
                 "prodi_notice": fps.prodi_notice(db, profile, user.program_studi),
             },
             ensure_ascii=False,

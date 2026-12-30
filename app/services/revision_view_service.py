@@ -72,19 +72,9 @@ def _paper_size(section: Dict[str, Any]) -> Optional[tuple]:
     return (width, height) if width > 0 and height > 0 else None
 
 
-def page_figure(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """Ukuran (cm) untuk menggambar section bermasalah yang pertama, atau section pertama bila semuanya benar."""
-    usable = [s for s in sections if _paper_size(s)]
-    if not usable:
-        return None
-    keys = ["paper_ok"] + [f"{side}_ok" for side, _ in SIDES]
-    section = next((s for s in usable if not all(s.get(k, True) for k in keys)), usable[0])
+def _wrong_margins(section: Dict[str, Any], row_of: Dict[str, int]) -> tuple:
+    """Margin untuk digambar (cm), dan margin yang salah beserta letak standarnya."""
     width, height = _paper_size(section)
-    landscape = section.get("landscape", width > height)
-    a4 = A4[::-1] if landscape else A4
-    name = f"Section {section['section']}"
-    row_of = {r["location"]: r["n"] for r in rows if r["category"] == "Tata Letak"}
-
     margins, wrong = {}, []
     for side, label in SIDES:
         limit = (width if side in ("left", "right") else height) * 0.45
@@ -100,14 +90,61 @@ def page_figure(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]]) -> O
         wrong.append({
             "side": side, "label": label, "actual": actual, "std": std, "std_at": drawn, "at": margins[side],
             "from": min(drawn, margins[side]), "size": abs(drawn - margins[side]),
-            "n": row_of.get(f"{name} (Margin {label.capitalize()})"),
+            "n": row_of.get(f"Section {section['section']} (Margin {label.capitalize()})"),
         })
+    return margins, wrong
+
+
+def _layout_rows(rows: List[Dict[str, Any]]) -> Dict[str, int]:
+    return {r["location"]: r["n"] for r in rows if r["category"] == "Tata Letak"}
+
+
+def page_figure(sections: List[Dict[str, Any]], rows: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """Ukuran (cm) untuk menggambar section bermasalah yang pertama, atau section pertama bila semuanya benar."""
+    usable = [s for s in sections if _paper_size(s)]
+    if not usable:
+        return None
+    keys = ["paper_ok"] + [f"{side}_ok" for side, _ in SIDES]
+    section = next((s for s in usable if not all(s.get(k, True) for k in keys)), usable[0])
+    width, height = _paper_size(section)
+    landscape = section.get("landscape", width > height)
+    a4 = A4[::-1] if landscape else A4
+    row_of = _layout_rows(rows)
+    margins, wrong = _wrong_margins(section, row_of)
     paper_ok = section.get("paper_ok", True)
     return {
         "section": section["section"], "total": len(sections), "width": width, "height": height,
-        "margins": margins, "wrong": wrong, "paper_ok": paper_ok, "a4": a4, "paper_n": row_of.get(name),
+        "margins": margins, "wrong": wrong, "paper_ok": paper_ok, "a4": a4, "paper_n": row_of.get(f"Section {section['section']}"),
         "box": (width, height) if paper_ok else (max(width, a4[0]), max(height, a4[1])),
     }
+
+
+def manuscript_marks(
+    rows: List[Dict[str, Any]], sections: List[Dict[str, Any]], file: Optional[Dict[str, int]],
+) -> Optional[Dict[str, Any]]:
+    """
+    Petunjuk bagi browser untuk menandai naskah lengkap: paragraf mana, kata apa, dan margin section mana.
+    Isi naskahnya tidak ikut, karena berkas mahasiswa tidak disimpan. None untuk hasil versi lama.
+    """
+    if not file:
+        return None
+    marks = []
+    for row in rows:
+        word = re.match(r"'(.+?)'(?: \(|$)", row["found_value"])
+        for anchor in row["anchors"]:
+            if anchor is not None:
+                marks.append({"n": row["n"], "p": anchor, "word": word[1] if word else "",
+                              "italic": row["category"] == "Istilah Asing"})
+    row_of = _layout_rows(rows)
+    layout = []
+    for section in sections:
+        landscape = section.get("landscape", False)
+        layout.append({
+            "wrong": _wrong_margins(section, row_of)[1] if _paper_size(section) else [],
+            "paper_n": None if section.get("paper_ok", True) else row_of.get(f"Section {section['section']}"),
+            "a4": A4[::-1] if landscape else A4,
+        })
+    return {"file": file, "marks": marks, "sections": layout}
 
 
 def standard_figure(margins: Dict[str, float]) -> Dict[str, Any]:

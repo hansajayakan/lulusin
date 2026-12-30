@@ -2,6 +2,12 @@
 @font-face { font-family: "Schibsted Grotesk"; font-weight: 400 800; font-display: swap; src: url("../fonts/schibsted-grotesk-latin.woff2") format("woff2"); }
 @font-face { font-family: Tinos; font-weight: 400; font-display: swap; src: url("../fonts/tinos-400-latin.woff2") format("woff2"); }
 @font-face { font-family: Tinos; font-weight: 700; font-display: swap; src: url("../fonts/tinos-700-latin.woff2") format("woff2"); }
+/* HP umumnya tidak punya Times New Roman; Tinos selebar huruf itu, jadi baris naskah tetap jatuh di tempat yang sama */
+@font-face { font-family: "Times New Roman"; font-weight: 400; font-style: normal; src: local("Times New Roman"), local("TimesNewRomanPSMT"), url("../fonts/tinos-400-latin.woff2") format("woff2"); }
+@font-face { font-family: "Times New Roman"; font-weight: 700; font-style: normal; src: local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), url("../fonts/tinos-700-latin.woff2") format("woff2"); }
+@font-face { font-family: "Times New Roman"; font-weight: 400; font-style: italic; src: local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), url("../fonts/tinos-400-italic-latin.woff2") format("woff2"); }
+@font-face { font-family: "Times New Roman"; font-weight: 700; font-style: italic; src: local("Times New Roman Bold Italic"), local("TimesNewRomanPS-BoldItalicMT"), url("../fonts/tinos-700-italic-latin.woff2") format("woff2"); }
+@font-face { font-family: "Arial MT"; src: local("Arial"), local("ArialMT"), local("Helvetica"), local("Roboto"); }
 
 :root {
     --navy: #0b1f3a; --navy-tua: #12315c; --navy-muda: #1a4580; --emas: #fbbf24;
@@ -109,6 +115,21 @@
 .isi-standar { display: grid; gap: 12px; padding: 14px; font-size: 15px; line-height: 1.4; }
 .isi-standar dt { color: var(--redup); font-size: 14px; } .isi-standar dd { font-weight: 600; }
 
+/* Naskah lengkap (static/js/naskah.js): isinya di shadow DOM, jadi gaya dokumen dan halaman tidak bercampur */
+.bilah-naskah { display: none; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.bilah-naskah .kecil { justify-content: center; min-width: 40px; font-size: 18px; line-height: 1; }
+.gulir-naskah { display: none; min-height: 0; overflow: auto; contain: strict; background: var(--meja-tua); }
+.bila-tampil { display: none; }
+.pilih-berkas { margin-bottom: 20px; }
+.status-naskah:not(:empty) { margin-bottom: 14px; font-size: 15px; font-weight: 600; }
+.panel-naskah.tampil { display: flex; flex-direction: column; height: calc(100vh - 40px); }
+.tampil .bilah-naskah { display: flex; }
+.tampil .gulir-naskah { display: block; flex: 1; }
+.tampil .bila-tampil { display: block; }
+.tempat { font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.penuh .tempat { color: var(--navy-muda); text-decoration: underline; text-underline-offset: 3px; }
+@media screen { .tampil + .gambar-ringkas { display: none; } }
+
 /* Koreksi: yang salah dicoret, yang benar di sebelahnya */
 .kor del { color: var(--merah); font-weight: 500; text-decoration-thickness: 2px; overflow-wrap: anywhere; }
 .kor ins { margin-left: .15em; font-weight: 750; text-decoration: none; overflow-wrap: anywhere; }
@@ -139,6 +160,15 @@
 .tabel thead th { font-size: 14px; font-weight: 600; color: var(--redup); }
 .tabel th:last-child, .tabel td:last-child { padding-right: 0; }
 
+.meja.penuh { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.penuh .lekat { top: 20px; }
+
+/* Laptop: catatan digulir sendiri di samping naskah, supaya bagian bawah halaman tidak jauh */
+@media screen and (min-width: 901px) {
+    .catatan { position: sticky; top: 20px; display: flex; flex-direction: column; max-height: calc(100vh - 40px); }
+    .daftar-catatan { flex: 1; min-height: 0; margin-inline: -12px; padding-inline: 12px; overflow-y: auto; }
+}
+
 /* Formulir unggah */
 .unggah { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 64px; padding-block: 32px 48px; scroll-margin-top: 12px; }
 #checker-result-area:has(.ada-hasil) ~ .unggah { border-top: 1px solid var(--garis); }
@@ -168,6 +198,12 @@
 @media (max-width: 900px) {
     .meja { grid-template-columns: minmax(0, 1fr); }
     .lekat { position: static; max-width: 583px; }
+    /* Naskah tetap terlihat di atas selagi catatannya digulir */
+    .meja.penuh { display: block; }
+    .penuh .lekat { position: sticky; top: 0; z-index: 5; max-width: none; margin: 0 -16px 20px; padding: 8px 16px; border-bottom: 1px solid var(--garis); background: var(--meja); }
+    .panel-naskah.tampil { height: 48vh; }
+    .tampil .bila-tampil { display: none; }
+    .penuh section :is(.cat, button, summary) { scroll-margin-top: calc(48vh + 24px); }
     .rincian, .tanya .isi { grid-template-columns: minmax(0, 1fr); gap: 32px; }
     .unggah { grid-template-columns: minmax(0, 1fr); gap: 40px; }
     .fokus { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); gap: 32px; }
@@ -318,7 +354,7 @@
 @media print {
     .saring, .salin, .unggah, .kaki { display: none !important; }
     .meja, .rincian { display: block; }
-    .lekat { position: static; width: 9cm; margin-bottom: 20px; }
+    .lekat, .penuh .lekat { position: static; width: 9cm; margin: 0 0 20px; padding: 0; border: 0; background: none; }
     .lembar, .kor { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .rincian > details + details { margin-top: 24px; }
     .tabel { white-space: normal !important; }

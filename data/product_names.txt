@@ -95,3 +95,40 @@ Visual Studio
 Visual Studio Code
 Windows Server
 Zahir Accounting
+Apple
+Amazon
+Grab
+Zoom
+Slack
+Discord
+Notion
+Oracle
+Signal
+Steam
+Shell
+New York
+New Zealand
+New Delhi
+Hong Kong
+United States
+United Kingdom
+United Nations
+European Union
+South Korea
+North Korea
+South Africa
+Silicon Valley
+World Bank
+World Health Organization
+Stack Overflow
+Hugging Face
+Roboflow Universe
+Open Images
+Raspberry Pi
+Google Colab
+Google Colaboratory
+Google Lens
+Apple Watch
+Tokopedia Seller
+Shopee Food
+Grab Food

@@ -71,6 +71,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/naskah-word.js"></script>
+<script src="/static/js/naskah.js"></script>
 <script>
 // Tombol Kembali/Maju memuat ulang halaman dari server. Isi dokumen mahasiswa tidak disimpan di
 // localStorage (lihat hx-history="false"), dan sesi yang sudah habis tetap diarahkan ke login.
@@ -142,7 +144,8 @@ function showCategory(key) {
     resultArea.querySelectorAll('[data-saring]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.saring === key)));
     resultArea.querySelectorAll('.grup').forEach((g) => { g.hidden = Boolean(key) && g.dataset.category !== key; });
 }
-function selectRow(n) {
+function selectRow(n, tempat) {
+    resultArea.pilihNaskah?.(n, tempat);
     resultArea.querySelectorAll('.pilih, .aktif').forEach((e) => e.classList.remove('pilih', 'aktif'));
     const row = resultArea.querySelector(`[data-row="${n}"]`);
     row?.classList.add('aktif');
@@ -156,23 +159,44 @@ function selectRow(n) {
     }
     return row;
 }
+function showRow(row) {
+    if (!row) return;
+    const list = row.closest('.daftar-catatan');
+    if (list.scrollHeight <= list.clientHeight) {  // di HP daftarnya ikut gulir halaman
+        row.scrollIntoView({ block: matchMedia('(max-width: 900px)').matches ? 'start' : 'center' });
+        return;
+    }
+    const top = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop += top - Math.max(0, (list.clientHeight - row.offsetHeight) / 2);
+    row.scrollIntoView({ block: 'nearest' });
+}
 function prepareResult() {
     resultArea.querySelectorAll('[data-row]').forEach((row) => {
         if (resultArea.querySelector(`.lembar [data-n~="${row.dataset.row}"]`)) row.classList.add('ada-gambar');
     });
+    siapkanNaskah(resultArea, (n, tempat) => {  // tanda di naskah lengkap diklik
+        showCategory('');
+        const row = selectRow(n, tempat);
+        showRow(row);
+    });
 }
 resultArea.addEventListener('click', (e) => {
     const filter = e.target.closest('[data-saring]');
-    if (filter) return showCategory(filter.dataset.saring);
+    if (filter) {
+        showCategory(filter.dataset.saring);
+        resultArea.querySelector('.daftar-catatan').scrollTop = 0;
+        return;
+    }
     if (e.target.closest('[data-copy-text], summary, a')) return;
     const mark = e.target.closest('.lembar [data-n]');
     if (mark && mark.dataset.n) {
         showCategory('');
-        selectRow(mark.dataset.n.split(' ')[0])?.scrollIntoView({ block: 'center' });
+        showRow(selectRow(mark.dataset.n.split(' ')[0]));
         return;
     }
     const row = e.target.closest('[data-row]');
-    if (row) selectRow(row.dataset.row);
+    const place = e.target.closest('[data-tempat]');
+    if (row) selectRow(row.dataset.row, place?.dataset.tempat || undefined);
 });
 document.body.addEventListener('htmx:afterSettle', prepareResult);
 prepareResult();

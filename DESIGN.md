@@ -181,7 +181,7 @@ Navy and gold from the institution, on a pale blue desk, with red reserved for c
 ## Typography
 
 **Interface Font:** Schibsted Grotesk, variable 400 to 800 (fallback sans-serif)
-**Manuscript Font:** Tinos 400 and 700 (fallback Times New Roman, serif)
+**Manuscript Font:** Tinos 400 and 700, plus their italics for the full manuscript (fallback Times New Roman, serif)
 
 Tinos has the same letter widths as Times New Roman, the typeface the campus guideline asks for, so excerpts on a page figure break lines the way they would in the real document. Both families are self-hosted as woff2 files in `app/static/fonts`, because the app must work without a CDN.
 
@@ -264,7 +264,15 @@ The page at true proportions. One centimeter on paper equals `--cm` on screen, a
 - **Excerpts:** real sentences from the document in Tinos, with questionable words underlined.
 - **Text alternative:** the figure has a label that states the same measurements in words.
 
+### Signature: Full manuscript (`static/js/naskah.js`, `static/js/naskah-word.js`)
+Right after a check, the student's whole document is drawn in the browser on a darker desk (Meja Tua), beside the revision list. The document is never stored, so an older result shows the page figure and asks for the same file again.
+- **Marks:** wavy red underline for words, a red bar at the left for whole paragraphs, and shading for margins on every affected page. The selected finding is gold.
+- **Phones:** the manuscript stays pinned at the top (48vh) while the list scrolls below it.
+- **Isolation:** the document lives in a shadow root, so its styles never mix with the interface.
+- **Print:** the printed report uses the page figure instead.
+
 ### Signature: Revision list
+On wide screens the list scrolls on its own next to the manuscript, with its title and filters always visible.
 Each row shows the correction first, then how to fix it in Word, then a copy button when there is a replacement word. Choosing a row turns it white and highlights the matching place on the page in gold. Choosing a mark on the page selects its row.
 
 ### Signature: Guideline quote

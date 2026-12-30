@@ -46,7 +46,8 @@ PROPER_NOUNS_EXEMPT: Set[str] = {
 # dalam konteks TI, sehingga tetap diperlakukan sebagai istilah asing (wajib italic).
 #   - "email" di KBBI = lapisan enamel/glasir (padanan baku e-mail adalah "surel"/"pos-el")
 #   - "cut" di KBBI = gelar bangsawan Aceh; "art"/"base" bukan serapan bermakna TI
-FOREIGN_DESPITE_KBBI: Set[str] = {"email", "e-mail", "cut", "art", "base"}
+#   - "using" di KBBI = nama suku di Banyuwangi
+FOREIGN_DESPITE_KBBI: Set[str] = {"email", "e-mail", "cut", "art", "base", "using"}
 
 # Kata Inggris yang juga lazim sebagai nama orang ("White, 2019"), sehingga hanya ditandai bila
 # diikuti istilah asing lain ("black box", "white box")
@@ -54,6 +55,17 @@ FOREIGN_ONLY_IN_PHRASE: Set[str] = {"black", "white", "gray", "grey"}
 
 # Kata penghubung bahasa Inggris yang ikut digabung bila berada di tengah frasa asing
 ENGLISH_CONNECTORS: Set[str] = {"of", "and", "in", "for", "to", "on", "with", "by", "the", "a", "an"}
+
+
+# Nama lembaga: "Stanford University", "University of Oxford"
+INSTITUTION_NAME = re.compile(
+    r"\b(?:(?:[A-Z][\w.-]*\s+){1,4}(?:University|Institute|College|Hospital)|(?:University|Institute|College) of [A-Z]\w+(?:\s+[A-Z]\w+)*)\b"
+)
+
+# Kutipan sumber sesudah nama penulis: "Brown (2020)", "Brown, 2020", "Brown et al.", "Brown dan Hill (2020)"
+CITATION_AFTER_NAME = re.compile(
+    r"\s*(?:,?\s*\(?(?:19|20)\d{2}|,?\s*(?:et\.?\s*al|dkk)\b|,?\s*(?:&|dan|and)\s+[A-Z][\w.-]*,?\s*\(?(?:19|20)\d{2})"
+)
 
 
 def emu_to_twips(emu_val: Optional[int]) -> float:
@@ -100,6 +112,7 @@ class IssueItem:
     expected_standard: str
     suggestion: str
     context_snippet: str = ""
+    anchor: Optional[int] = None  # urutan <w:p> di dalam <w:body>, untuk menandai naskah di browser
 
 
 # Batas baris/lokasi yang ditampilkan per temuan gabungan. Jumlah seluruhnya selalu ikut ditulis.
@@ -269,14 +282,15 @@ def group_issues(issues: List[Dict[str, Any]], max_locations: int = MAX_LOCATION
         key = (item["found_value"], item["expected_standard"], item["suggestion"])
         row = by_key.get(key) if item["category"] == "Font & Spasi" else None
         if row is None:
-            row = {**item, "places": [], "locations": []}
+            row = {**item, "places": [], "locations": [], "anchors": []}
             rows.append(row)
             if item["category"] == "Font & Spasi":
                 by_key[key] = row
         row["locations"].append(item["location"])
+        row["anchors"].append(item.get("anchor"))
         if len(row["places"]) < max_locations:
             row["places"].append({
-                "location": item["location"],
+                "location": item["location"], "anchor": item.get("anchor"),
                 **excerpt_parts(item.get("context_snippet") or "", item["found_value"]),
             })
     for row in rows:
@@ -295,6 +309,9 @@ class DocumentQualityCheckerService:
         # sudah baku TIDAK dituntut cetak miring dan tidak dianggap typo.
         self.kbbi_lemmas: Set[str] = set()
         self.foreign_terms: Set[str] = set()
+        # Kosakata Inggris umum (tanpa lema KBBI), dan bagiannya yang juga lazim sebagai nama orang
+        self.english_words: Set[str] = set()
+        self.name_words: Set[str] = set()
         self.product_names_re: Optional[re.Pattern] = None
         self._loaded = False
 
@@ -324,6 +341,15 @@ class DocumentQualityCheckerService:
                 self.foreign_terms = {
                     line.strip().lower() for line in f if line.strip()
                 }
+        for path, target in (
+            (settings.ENGLISH_WORDS_PATH, "english_words"),
+            (settings.ENGLISH_NAME_WORDS_PATH, "name_words"),
+        ):
+            if path.exists():
+                with open(path, "r", encoding="utf-8") as f:
+                    setattr(self, target, {
+                        line.strip().lower() for line in f if line.strip() and not line.startswith("#")
+                    })
         if settings.PRODUCT_NAMES_PATH.exists():
             with open(settings.PRODUCT_NAMES_PATH, "r", encoding="utf-8") as f:
                 names = [line.strip() for line in f if line.strip() and not line.startswith("#")]
@@ -422,16 +448,14 @@ class DocumentQualityCheckerService:
                     return True
                 return False
 
-        # Telusuri rantai pewarisan style paragraf
-        curr = paragraph.style
-        visited = set()
-        while curr is not None and id(curr) not in visited:
-            visited.add(id(curr))
-            if curr.font and curr.font.italic is True:
-                return True
-            if curr.font and curr.font.italic is False:
-                return False
-            curr = getattr(curr, "base_style", None)
+        # Gaya huruf pada run (mis. "Emphasis") lebih kuat daripada gaya paragraf
+        for style in (run.style, paragraph.style):
+            visited = set()
+            while style is not None and id(style) not in visited:
+                visited.add(id(style))
+                if style.font and style.font.italic is not None:
+                    return bool(style.font.italic)
+                style = getattr(style, "base_style", None)
         return False
 
     def _extract_xml_line_spacing(self, ppr_el) -> Optional[float]:
@@ -632,7 +656,22 @@ class DocumentQualityCheckerService:
         # Abaikan kata baku Indonesia
         if tok_low in self.kbbi_words:
             return False
-        return tok_low in self.foreign_terms
+        if self._is_known_foreign(tok_low):
+            # "Grace" atau "Brown" yang berhuruf kapital lebih sering nama orang
+            return not self._is_name_like(tok)
+        # Gabungan bertanda hubung: "image-based", "decision-making"
+        parts = tok_low.split("-")
+        return (
+            len(parts) > 1
+            and all(p in ENGLISH_CONNECTORS or self._is_known_foreign(p) or p in self.foreign_terms for p in parts)
+            and any(self._is_known_foreign(p) and p not in ENGLISH_CONNECTORS for p in parts)
+        )
+
+    def _is_known_foreign(self, tok_low: str) -> bool:
+        return not self.is_kbbi_word(tok_low) and (tok_low in self.foreign_terms or tok_low in self.english_words)
+
+    def _is_name_like(self, tok: str) -> bool:
+        return tok[:1].isupper() and tok.lower() in self.name_words
 
     def _is_weak_foreign(self, tok: str) -> bool:
         """
@@ -642,12 +681,15 @@ class DocumentQualityCheckerService:
         menjadi bagian frasa asing tersebut.
         """
         tok_low = tok.lower()
-        return tok_low in FOREIGN_ONLY_IN_PHRASE or (
+        return tok_low in FOREIGN_ONLY_IN_PHRASE or self._is_name_like(tok) or (
             len(tok_low) >= 2
             and tok_low in self.foreign_terms
             and tok_low not in PROPER_NOUNS_EXEMPT
             and self.is_kbbi_word(tok_low)
         )
+
+    def _is_phrase_joiner(self, tok: str) -> bool:
+        return tok.lower() in ENGLISH_CONNECTORS or self._is_weak_foreign(tok)
 
     def _scan_paragraph_language(
         self,
@@ -706,6 +748,7 @@ class DocumentQualityCheckerService:
                     raw_tok.islower()
                     and tok_low not in self.kbbi_words
                     and tok_low not in self.kbbi_lemmas
+                    and not self._is_known_foreign(tok_low)
                     and tok_low not in self.foreign_terms
                     and tok_low not in PROPER_NOUNS_EXEMPT
                     and len(tok_low) >= 6
@@ -730,8 +773,8 @@ class DocumentQualityCheckerService:
             if not full_text:
                 return
             # Nama produk diperlakukan seperti teks yang sudah miring: tidak ditandai dan memutus frasa
-            if self.product_names_re:
-                for name in self.product_names_re.finditer(full_text):
+            for pattern in filter(None, (self.product_names_re, INSTITUTION_NAME)):
+                for name in pattern.finditer(full_text):
                     if name.group(0)[0].isupper():
                         italic_flags[name.start():name.end()] = [True] * (name.end() - name.start())
 
@@ -784,9 +827,16 @@ class DocumentQualityCheckerService:
                             phrase_tokens.append(nxt_tok)
                             end_pos = nxt.end()
                             j += 1
-                        elif (
-                            nxt_tok.lower() in ENGLISH_CONNECTORS or self._is_weak_foreign(nxt_tok)
-                        ) and _next_is_strong(j + 1, nxt.end()):
+                        elif self._is_phrase_joiner(nxt_tok) and (
+                            _next_is_strong(j + 1, nxt.end())
+                            # Dua penyambung berurutan: "Early Diagnosis of Canine Skin"
+                            or (
+                                j + 2 < n
+                                and self._is_phrase_joiner(matches[j + 1].group(0))
+                                and re.fullmatch(r"[\s/-]+", full_text[nxt.end():matches[j + 1].start()])
+                                and _next_is_strong(j + 2, matches[j + 1].end())
+                            )
+                        ):
                             phrase_tokens.append(nxt_tok)
                             end_pos = nxt.end()
                             j += 1
@@ -795,7 +845,9 @@ class DocumentQualityCheckerService:
 
                     phrase = " ".join(phrase_tokens)
                     phrase_key = phrase.lower()
-                    if phrase_key not in seen_phrases:
+                    # Nama penulis di kutipan ("Street, 2020") bukan istilah asing
+                    is_author = len(phrase_tokens) == 1 and tok[:1].isupper() and CITATION_AFTER_NAME.match(full_text, end_pos)
+                    if phrase_key not in seen_phrases and not is_author:
                         seen_phrases.add(phrase_key)
                         # full_text tidak memuat teks hyperlink; kutip dari teks lengkap bila berbeda
                         source, at = full_text, m.start()
@@ -931,11 +983,18 @@ class DocumentQualityCheckerService:
         preface_started = False
         toc_lines = mark_toc_lines([(p.text, (p.style.name or "") if p.style else "") for p in doc.paragraphs])
         para_locs, table_heads = self._build_locations(doc, toc_lines)
+        # Browser menghitung urutan yang sama lewat getElementsByTagNameNS (lihat static/js/naskah.js)
+        order = {p: n for n, p in enumerate(doc.element.body.iter(qn("w:p")))}
+
+        def set_anchor(first: int, para) -> None:
+            for item in issues[first:]:
+                item.anchor = order.get(para._p)
 
         for p_idx, para in enumerate(doc.paragraphs, start=1):
             text = para.text.strip()
             if not text:
                 continue
+            first_issue = len(issues)
             total_paragraphs += 1
             words_in_para = re.findall(r"[A-Za-z0-9'-]+", text)
             total_words += len(words_in_para)
@@ -1051,6 +1110,7 @@ class DocumentQualityCheckerService:
                 check_italic=allow_italic_check,
                 check_typo=True,
             )
+            set_anchor(first_issue, para)
 
         # =====================================================================
         # 3. VALIDASI KEBAHASAAN & FONT DI DALAM TABEL (.docx tables)
@@ -1067,6 +1127,7 @@ class DocumentQualityCheckerService:
                         ctext = para.text.strip()
                         if len(ctext) < 4:
                             continue
+                        first_issue = len(issues)
                         loc = make_location(*head, f"tabel ke-{t_idx}, baris {r_idx}, kolom {c_idx}")
                         self._scan_paragraph_language(
                             paragraph=para,
@@ -1075,6 +1136,7 @@ class DocumentQualityCheckerService:
                             check_italic=True,
                             check_typo=True,
                         )
+                        set_anchor(first_issue, para)
 
         # Hitung metrik ringkasan
         layout_issues = sum(1 for i in issues if i.category == "Tata Letak")

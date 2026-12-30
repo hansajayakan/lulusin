@@ -32,17 +32,41 @@
 
     <div class="meja">
         <div class="lekat">
+            {% if report.manuscript %}
+            {# Diisi oleh static/js/naskah.js. Tanpa JavaScript yang terlihat hanya gambar ringkas di bawahnya. #}
+            <div class="panel-naskah no-print" data-naskah="{{ report.manuscript | tojson | forceescape }}">
+                <div class="bilah-naskah">
+                    <h3 class="judul-2">Naskah Anda</h3>
+                    <div class="flex gap-1.5">
+                        <button type="button" class="kecil" data-besar="-" aria-label="Perkecil naskah">&minus;</button>
+                        <button type="button" class="kecil" data-besar="+" aria-label="Perbesar naskah">+</button>
+                    </div>
+                </div>
+                <div class="gulir-naskah" tabindex="0" role="region" aria-label="Naskah lengkap dengan tanda kesalahan"></div>
+                <p class="bantu bila-tampil">Garis merah di bawah kata: ejaan atau istilah asing. Garis merah di kiri paragraf: font atau spasi paragraf itu, atau kata yang letaknya tidak bisa ditunjuk dengan tepat. Klik tandanya untuk melihat perbaikannya. <span class="catatan-halaman"></span></p>
+                <div class="pilih-berkas" hidden>
+                    <label for="berkas-naskah" class="label">Lihat kesalahannya di naskah lengkap</label>
+                    <input id="berkas-naskah" type="file" accept=".docx" class="berkas-isian" aria-describedby="berkas-naskah-bantu" />
+                    <p id="berkas-naskah-bantu" class="bantu">Lulusin tidak menyimpan berkas Anda, jadi pilih lagi berkas yang sama. Berkas hanya dibuka di browser ini dan tidak dikirim.</p>
+                </div>
+                <p class="status-naskah" role="status"></p>
+            </div>
+            {% else %}
+            <p class="pesan no-print mb-4"><strong class="font-semibold">Naskah lengkap belum tersedia untuk hasil lama ini.</strong> <a href="#unggah" class="tautan">Periksa ulang dokumennya</a> untuk melihat letak kesalahan di setiap halaman.</p>
+            {% endif %}
             {% if figure %}
+            <div class="gambar-ringkas">
             {{ lembar(figure, view.excerpts, label_lembar(figure)) }}
             <p class="bantu">
                 {% if figure.wrong or not figure.paper_ok %}Garis putus-putus adalah batas menurut standar. Bagian yang diarsir merah adalah selisihnya.{% else %}Kertas dan margin sesuai standar.{% endif %}
                 {% if view.excerpts %}Teksnya hanya kutipan di sekitar temuan, bukan isi halaman yang sebenarnya.{% endif %}
                 {% if figure.total > 1 %}Ini section {{ figure.section }} dari {{ figure.total }}. Ukuran semua section ada di tabel di bawah.{% endif %}
             </p>
+            </div>
             {% endif %}
         </div>
 
-        <section aria-labelledby="judul-catatan">
+        <section aria-labelledby="judul-catatan" class="catatan">
             <h3 id="judul-catatan" class="judul-2">{{ report.total_issues }} catatan revisi</h3>
             {% if report.rows %}
             {% if report.rows | length < report.total_issues %}
@@ -55,6 +79,7 @@
                 <button type="button" data-saring="{{ g.key }}" aria-pressed="false">{{ g.label }} {{ g.count }}</button>
                 {% endfor %}
             </div>
+            <div class="daftar-catatan">
             {% for g in view.groups %}
             <div class="grup pt-6" data-category="{{ g.key }}">
                 <h4 class="font-bold">{{ 'Istilah asing, cetak miring' if g.key == 'Istilah Asing' else g.label }}</h4>
@@ -75,7 +100,7 @@
                                 <ul class="mt-1 space-y-3">
                                     {% for p in item.places %}
                                     <li class="cara">
-                                        <div class="font-semibold">{{ p.location }}</div>
+                                        <button type="button" class="tempat" data-tempat="{{ p.anchor if p.anchor is not none }}">{{ p.location }}</button>
                                         {{ excerpt(p) }}
                                         <div class="mt-1">{{ copy_button(p) }}</div>
                                     </li>
@@ -93,6 +118,7 @@
                 </ul>
             </div>
             {% endfor %}
+            </div>
             {% else %}
             <p class="mt-3">Tidak ada temuan pada hal yang diperiksa. Sebelum mencetak, lihat juga <a href="#belum-diperiksa" class="tautan">yang tidak diperiksa sistem</a>.</p>
             {% endif %}

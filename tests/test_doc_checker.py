@@ -1,5 +1,8 @@
+import io
+
 import pytest
 from conftest import make_docx
+from docx import Document
 from app.services.doc_checker_service import doc_checker_service as svc
 
 
@@ -93,7 +96,7 @@ def test_nama_produk_tidak_wajib_italic(nama):
 
 def test_kata_umum_di_luar_nama_produk_tetap_ditandai():
     assert istilah_asing("Penulis memakai Visual Studio Code untuk menulis code program.") == ["code"]
-    assert istilah_asing("Hasil power query disimpan.") == ["query"]  # huruf kecil: bukan nama
+    assert istilah_asing("Hasil power query disimpan.") == ["power query"]  # huruf kecil: bukan nama
     assert istilah_asing("Penulis memakai Power Query database kampus.") == ["database"]
 
 
@@ -102,6 +105,12 @@ def test_kata_umum_di_luar_nama_produk_tetap_ditandai():
     ("Pengujian memakai metode white box pada aplikasi.", "white box"),
     ("Data dibersihkan pada tahap preprocessing lebih dulu.", "preprocessing"),
     ("Aplikasi ini dipakai oleh customer setiap hari.", "customer"),
+    ("Aplikasi menilai Body Condition Score pada anjing.", "Body Condition Score"),
+    ("Nilai condition dicatat setiap minggu oleh pemilik.", "condition"),
+    ("Tahap ini memakai object detection pada gambar.", "object detection"),
+    ("Gejala awal berupa fungal infection pada kulit.", "fungal infection"),
+    ("Judulnya Early Diagnosis of Canine Skin pada anjing.", "Early Diagnosis of Canine Skin"),
+    ("Sistem memakai pendekatan image-based untuk menilai.", "image-based"),
 ])
 def test_istilah_asing_yang_dulu_terlewat(teks, istilah):
     assert istilah_asing(teks) == [istilah]
@@ -117,3 +126,34 @@ def test_daftar_istilah_asing_tidak_memuat_kata_kbbi_baru():
     svc.load_dictionaries()
     ditandai = {w for w in svc.foreign_terms if svc._is_foreign_candidate(w)}
     assert ditandai & svc.kbbi_lemmas <= FOREIGN_DESPITE_KBBI
+
+
+@pytest.mark.parametrize("teks", [
+    "Penelitian Brown (2020) dan Street et al. (2021) membahas hal serupa.",
+    "Terima kasih kepada Grace Wijaya dan Mark atas bantuannya.",
+    "Data diambil dari Stanford University dan University of Oxford di New York.",
+    "Pesanan masuk lewat Grab dan rapat dilakukan di Zoom setiap pekan.",
+    "Penulis menyelesaikan perancangan basis data, antarmuka, serta pengujian sistem dengan baik.",
+])
+def test_nama_dan_kalimat_indonesia_tidak_ditandai_kosakata_inggris(teks):
+    assert istilah_asing(teks) == []
+
+
+def test_kosakata_inggris_tidak_memuat_kata_kbbi():
+    svc.load_dictionaries()
+    assert len(svc.english_words) > 50_000
+    assert not svc.english_words & svc.kbbi_lemmas
+    assert not svc.english_words & set(svc.nonstandard_map)
+
+
+def test_miring_lewat_gaya_huruf_word_dikenali():
+    """Gaya "Emphasis" membuat teks miring tanpa penanda langsung di huruf."""
+    d = Document()
+    d.add_paragraph("BAB I PENDAHULUAN")
+    p = d.add_paragraph("Penelitian ini memakai ")
+    p.add_run("machine learning", style="Emphasis")
+    p.add_run(" dan deployment pada server kampus.")
+    buf = io.BytesIO()
+    d.save(buf)
+    temuan = [i["found_value"] for i in svc.analyze_docx(buf.getvalue(), "a.docx")["issues"] if i["category"] == "Istilah Asing"]
+    assert [t.split("'")[1] for t in temuan] == ["deployment"]
