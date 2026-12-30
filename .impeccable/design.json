@@ -1,246 +1,334 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-18T04:39:04+00:00",
+  "generatedAt": "2026-12-30T15:48:55+00:00",
   "title": "Design System: Lulusin",
   "extensions": {
     "colorMeta": {
-      "almamater-navy": {
+      "navy": {
         "role": "primary",
-        "displayName": "Almamater Navy",
+        "displayName": "Navy",
         "canonical": "#0b1f3a",
         "tonalRamp": [
-          "#071426",
-          "#0b1f3a",
-          "#12315c",
-          "#1a4580",
-          "#3d64a3",
-          "#7f9cc8",
-          "#c2d2ea",
-          "#e6eef8"
+          "#13233a",
+          "#14396b",
+          "#1d529a",
+          "#276ece",
+          "#548fde",
+          "#87b0e8",
+          "#bad2f2",
+          "#ecf1f9"
         ]
       },
-      "almamater-navy-mid": {
+      "navy-muda": {
         "role": "primary",
-        "displayName": "Almamater Navy Mid",
-        "canonical": "#12315c"
+        "displayName": "Navy Muda",
+        "canonical": "#1a4580",
+        "tonalRamp": [
+          "#132339",
+          "#16396a",
+          "#1f5299",
+          "#296ecb",
+          "#558edd",
+          "#88b0e7",
+          "#bbd2f1",
+          "#ecf1f9"
+        ]
       },
-      "almamater-navy-bright": {
-        "role": "primary",
-        "displayName": "Almamater Navy Bright",
-        "canonical": "#1a4580"
-      },
-      "almamater-navy-wash": {
-        "role": "primary",
-        "displayName": "Almamater Navy Wash",
-        "canonical": "#e6eef8"
-      },
-      "toga-gold": {
+      "emas": {
         "role": "secondary",
-        "displayName": "Toga Gold",
+        "displayName": "Emas",
         "canonical": "#fbbf24",
         "tonalRamp": [
-          "#451a03",
-          "#78350f",
-          "#b45309",
-          "#d97706",
-          "#f59e0b",
-          "#fbbf24",
-          "#fcd34d",
-          "#fef3c7"
+          "#42320b",
+          "#7d5b02",
+          "#b48303",
+          "#f0af04",
+          "#fbc437",
+          "#fcd673",
+          "#fee8af",
+          "#fbf6e9"
         ]
       },
-      "toga-gold-soft": {
+      "emas-terang": {
         "role": "secondary",
-        "displayName": "Toga Gold Soft",
-        "canonical": "#fcd34d"
-      },
-      "paper": {
-        "role": "neutral",
-        "displayName": "Paper",
-        "canonical": "#ffffff"
-      },
-      "canvas": {
-        "role": "neutral",
-        "displayName": "Canvas",
-        "canonical": "#f8fafc",
+        "displayName": "Emas Terang",
+        "canonical": "#ffd257",
         "tonalRamp": [
-          "#0f172a",
-          "#1e293b",
-          "#334155",
-          "#64748b",
-          "#94a3b8",
-          "#cbd5e1",
-          "#e2e8f0",
-          "#f8fafc"
+          "#43340a",
+          "#805d00",
+          "#b88600",
+          "#f5b300",
+          "#ffc833",
+          "#ffd970",
+          "#ffe9ad",
+          "#fcf7e9"
         ]
       },
-      "hairline": {
+      "meja": {
         "role": "neutral",
-        "displayName": "Hairline",
-        "canonical": "#e2e8f0"
-      },
-      "field-border": {
-        "role": "neutral",
-        "displayName": "Field Border",
-        "canonical": "#cbd5e1"
-      },
-      "ink": {
-        "role": "neutral",
-        "displayName": "Ink",
-        "canonical": "#1e293b"
-      },
-      "ink-strong": {
-        "role": "neutral",
-        "displayName": "Ink Strong",
-        "canonical": "#0f172a"
-      },
-      "ink-body": {
-        "role": "neutral",
-        "displayName": "Ink Body",
-        "canonical": "#334155"
-      },
-      "ink-muted": {
-        "role": "neutral",
-        "displayName": "Ink Muted",
-        "canonical": "#64748b"
-      },
-      "ink-faint": {
-        "role": "neutral",
-        "displayName": "Ink Faint",
-        "canonical": "#94a3b8"
-      },
-      "pass": {
-        "role": "status",
-        "displayName": "Pass",
-        "canonical": "#059669",
+        "displayName": "Meja",
+        "canonical": "#dbe4f0",
         "tonalRamp": [
-          "#022c22",
-          "#064e3b",
-          "#047857",
-          "#059669",
-          "#10b981",
-          "#6ee7b7",
-          "#a7f3d0",
-          "#d1fae5"
+          "#1a2532",
+          "#253c5a",
+          "#365682",
+          "#4873ad",
+          "#6f93c3",
+          "#9ab3d5",
+          "#c5d4e7",
+          "#eef2f6"
         ]
       },
-      "pass-wash": {
-        "role": "status",
-        "displayName": "Pass Wash",
-        "canonical": "#d1fae5"
-      },
-      "caution": {
-        "role": "status",
-        "displayName": "Caution",
-        "canonical": "#d97706",
+      "meja-tua": {
+        "role": "neutral",
+        "displayName": "Meja Tua",
+        "canonical": "#c7d4e6",
         "tonalRamp": [
-          "#451a03",
-          "#78350f",
-          "#92400e",
-          "#b45309",
-          "#d97706",
-          "#fbbf24",
-          "#fde68a",
-          "#fef3c7"
+          "#1b2431",
+          "#273c58",
+          "#39567f",
+          "#4c73a9",
+          "#7293c0",
+          "#9cb3d3",
+          "#c7d4e6",
+          "#eff2f6"
         ]
       },
-      "caution-wash": {
-        "role": "status",
-        "displayName": "Caution Wash",
-        "canonical": "#fef3c7"
-      },
-      "fail": {
-        "role": "status",
-        "displayName": "Fail",
-        "canonical": "#dc2626",
+      "kertas": {
+        "role": "neutral",
+        "displayName": "Kertas",
+        "canonical": "#ffffff",
         "tonalRamp": [
-          "#450a0a",
-          "#7f1d1d",
-          "#b91c1c",
-          "#dc2626",
-          "#ef4444",
-          "#fca5a5",
-          "#fecaca",
-          "#fee2e2"
+          "#262626",
+          "#404040",
+          "#5c5c5c",
+          "#7a7a7a",
+          "#999999",
+          "#b8b8b8",
+          "#d6d6d6",
+          "#f2f2f2"
         ]
       },
-      "fail-wash": {
+      "kertas-margin": {
+        "role": "neutral",
+        "displayName": "Kertas Margin",
+        "canonical": "#eef3f9",
+        "tonalRamp": [
+          "#192534",
+          "#213d5e",
+          "#305888",
+          "#4075b5",
+          "#6895ca",
+          "#95b4da",
+          "#c3d4ea",
+          "#eef2f7"
+        ]
+      },
+      "garis": {
+        "role": "neutral",
+        "displayName": "Garis",
+        "canonical": "#b3c3d9",
+        "tonalRamp": [
+          "#1d2530",
+          "#2a3c55",
+          "#3d577a",
+          "#5274a3",
+          "#7794bb",
+          "#a0b4cf",
+          "#c9d4e4",
+          "#eff2f5"
+        ]
+      },
+      "garis-isian": {
+        "role": "neutral",
+        "displayName": "Garis Isian",
+        "canonical": "#6b7f9c",
+        "tonalRamp": [
+          "#21252c",
+          "#333d4c",
+          "#4a586e",
+          "#627693",
+          "#8595ad",
+          "#a9b5c6",
+          "#ced5de",
+          "#f0f2f4"
+        ]
+      },
+      "redup": {
+        "role": "neutral",
+        "displayName": "Redup",
+        "canonical": "#42546e",
+        "tonalRamp": [
+          "#1f252d",
+          "#303d50",
+          "#455873",
+          "#5c7599",
+          "#8094b2",
+          "#a6b4c9",
+          "#ccd4e0",
+          "#f0f2f5"
+        ]
+      },
+      "merah": {
         "role": "status",
-        "displayName": "Fail Wash",
-        "canonical": "#fee2e2"
+        "displayName": "Merah",
+        "canonical": "#b91c1c",
+        "tonalRamp": [
+          "#3b1111",
+          "#6f1111",
+          "#9f1818",
+          "#d52020",
+          "#e44e4e",
+          "#ec8383",
+          "#f4b8b8",
+          "#f9ebeb"
+        ]
+      },
+      "hijau": {
+        "role": "status",
+        "displayName": "Hijau",
+        "canonical": "#17633f",
+        "tonalRamp": [
+          "#143827",
+          "#186742",
+          "#23955f",
+          "#2ec77e",
+          "#59d99c",
+          "#8be4ba",
+          "#bdf0d8",
+          "#ecf8f3"
+        ]
+      },
+      "kuning-tua": {
+        "role": "status",
+        "displayName": "Kuning Tua",
+        "canonical": "#7a4a00",
+        "tonalRamp": [
+          "#432c0a",
+          "#804d00",
+          "#b86f00",
+          "#f59400",
+          "#ffaf33",
+          "#ffc770",
+          "#ffdfad",
+          "#fcf4e9"
+        ]
+      },
+      "galat-dasar": {
+        "role": "neutral",
+        "displayName": "Galat Dasar",
+        "canonical": "#fff1f1",
+        "tonalRamp": [
+          "#430a0a",
+          "#800000",
+          "#b80000",
+          "#f50000",
+          "#ff3333",
+          "#ff7070",
+          "#ffadad",
+          "#fce9e9"
+        ]
+      },
+      "pesan-dasar": {
+        "role": "neutral",
+        "displayName": "Pesan Dasar",
+        "canonical": "#fff7dc",
+        "tonalRamp": [
+          "#43360a",
+          "#806200",
+          "#b88e00",
+          "#f5bd00",
+          "#ffd033",
+          "#ffde70",
+          "#ffecad",
+          "#fcf7e9"
+        ]
+      },
+      "baik-dasar": {
+        "role": "neutral",
+        "displayName": "Baik Dasar",
+        "canonical": "#edf8f1",
+        "tonalRamp": [
+          "#1a3323",
+          "#245c38",
+          "#338451",
+          "#45b06c",
+          "#6cc68d",
+          "#98d7af",
+          "#c4e8d1",
+          "#eef6f1"
+        ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "Display",
-        "purpose": "Welcome headline and big score figures."
+        "purpose": "Page title or verdict, one per page."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page titles and breakdown numbers."
-      },
-      "title": {
-        "displayName": "Title",
-        "purpose": "Card titles and checked filename."
+        "purpose": "Section headings."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Default UI text, chat messages, form controls."
+        "purpose": "Running text."
+      },
+      "correction": {
+        "displayName": "Correction",
+        "purpose": "The finding itself."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Form labels, dense button text, uppercase captions."
+        "purpose": "Field labels, navigation, tabs."
       },
-      "micro": {
-        "displayName": "Micro",
-        "purpose": "Badges, citation chips, assistant tag, nav subtitle."
+      "helper": {
+        "displayName": "Helper",
+        "purpose": "Hints, column headings, footer."
+      },
+      "manuscript": {
+        "displayName": "Manuscript",
+        "purpose": "Document text and guideline quotes."
+      },
+      "brand": {
+        "displayName": "Brand",
+        "purpose": "The Lulusin word mark."
       }
     },
     "shadows": [
       {
-        "name": "whisper",
-        "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)",
-        "purpose": "Every card, stat tile and chat bubble."
+        "name": "paper",
+        "value": "0 1px 2px rgba(11, 31, 58, .18), 0 14px 30px -14px rgba(11, 31, 58, .4)",
+        "purpose": "Sheets and page figures only."
       },
       {
-        "name": "lift",
-        "value": "0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)",
-        "purpose": "Sticky top nav."
-      },
-      {
-        "name": "raised",
-        "value": "0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)",
-        "purpose": "Dashboard welcome banner."
-      },
-      {
-        "name": "floating",
-        "value": "0 25px 50px -12px rgb(0 0 0 / 0.25)",
-        "purpose": "Login card only."
+        "name": "binding",
+        "value": "inset -22px 0 22px -20px rgba(0, 0, 0, .55)",
+        "purpose": "Spine edge of the login cover."
       }
     ],
     "motion": [
       {
         "name": "color-transition",
-        "value": "150ms cubic-bezier(0.4, 0, 0.2, 1)",
-        "purpose": "Tailwind `transition` on hover color changes; the only motion in the system."
+        "value": "background-color .15s",
+        "purpose": "Button hover. Turned off for prefers-reduced-motion."
       }
     ],
     "breakpoints": [
       {
-        "name": "sm",
-        "value": "640px"
+        "name": "phone",
+        "value": "760px"
       },
       {
-        "name": "md",
-        "value": "768px"
+        "name": "tablet",
+        "value": "900px"
       },
       {
-        "name": "lg",
-        "value": "1024px"
+        "name": "chat-and-forms",
+        "value": "1023px"
       },
       {
-        "name": "xl",
-        "value": "1280px"
+        "name": "checker-narrow",
+        "value": "1180px"
       }
     ]
   },
@@ -249,134 +337,143 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "Main action on any light surface.",
-      "html": "<button class=\"ds-btn-primary\">Periksa Dokumen</button>",
-      "css": ".ds-btn-primary{font-family:ui-sans-serif, system-ui, sans-serif;background:#0b1f3a;color:#fff;font-size:14px;font-weight:600;padding:8px 16px;border:none;border-radius:12px;cursor:pointer;transition:background-color .15s}.ds-btn-primary:hover{background:#1a4580}.ds-btn-primary:focus-visible{outline:none;box-shadow:0 0 0 2px #fff,0 0 0 4px #1a4580}.ds-btn-primary:active{background:#12315c}"
+      "description": "The one main action of a section.",
+      "html": "<button class=\"ds-utama\">Periksa dokumen</button>",
+      "css": ".ds-utama{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1px solid #fbbf24;border-radius:4px;background:#fbbf24;color:#0b1f3a;font-family:'Schibsted Grotesk',sans-serif;font-size:16px;font-weight:650;cursor:pointer;transition:background-color .15s}.ds-utama:hover{background:#ffd257}.ds-utama:active{background:#ffd257}.ds-utama:focus-visible{outline:3px solid #1a4580;outline-offset:2px}"
     },
     {
-      "name": "Gold CTA",
+      "name": "Button",
       "kind": "button",
-      "refersTo": "button-cta-gold",
-      "description": "The single primary invitation on a navy surface.",
-      "html": "<div class=\"ds-navy\"><button class=\"ds-btn-gold\">Buka Chatbot RAG</button></div>",
-      "css": ".ds-navy{background:#0b1f3a;padding:24px;border-radius:16px}.ds-btn-gold{font-family:ui-sans-serif, system-ui, sans-serif;background:#fbbf24;color:#0b1f3a;font-size:14px;font-weight:600;padding:10px 20px;border:none;border-radius:12px;box-shadow:0 1px 2px rgb(0 0 0 / .05);cursor:pointer;transition:background-color .15s}.ds-btn-gold:hover{background:#fcd34d}.ds-btn-gold:focus-visible{outline:none;box-shadow:0 0 0 2px #0b1f3a,0 0 0 4px #fcd34d}.ds-btn-gold:active{background:#f59e0b}"
+      "refersTo": "button",
+      "description": "Any other action.",
+      "html": "<button class=\"ds-tombol\">Unduh CSV</button>",
+      "css": ".ds-tombol{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1px solid #0b1f3a;border-radius:4px;background:transparent;color:#0b1f3a;font-family:'Schibsted Grotesk',sans-serif;font-size:16px;font-weight:650;cursor:pointer;transition:background-color .15s}.ds-tombol:hover{background:#c7d4e6}.ds-tombol:active{background:#c7d4e6}.ds-tombol:focus-visible{outline:3px solid #1a4580;outline-offset:2px}"
     },
     {
-      "name": "Secondary Button",
+      "name": "Danger Button",
       "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "Quiet outlined companion action.",
-      "html": "<button class=\"ds-btn-secondary\">Cetak Laporan</button>",
-      "css": ".ds-btn-secondary{font-family:ui-sans-serif, system-ui, sans-serif;background:#fff;color:#334155;font-size:12px;font-weight:600;padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;cursor:pointer;transition:background-color .15s}.ds-btn-secondary:hover{background:#f8fafc}.ds-btn-secondary:focus-visible{outline:none;box-shadow:0 0 0 2px #1a4580}.ds-btn-secondary:active{background:#f1f5f9}"
+      "refersTo": "button-danger",
+      "description": "Only on a confirmation page.",
+      "html": "<button class=\"ds-bahaya\">Hapus 3 akun</button>",
+      "css": ".ds-bahaya{display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border:1px solid #b91c1c;border-radius:4px;background:#b91c1c;color:#fff;font-family:'Schibsted Grotesk',sans-serif;font-size:16px;font-weight:650;cursor:pointer;transition:background-color .15s}.ds-bahaya:hover{background:#991b1b}.ds-bahaya:active{background:#991b1b}.ds-bahaya:focus-visible{outline:3px solid #1a4580;outline-offset:2px}"
     },
     {
-      "name": "Tonal Danger Action",
+      "name": "Small Button",
       "kind": "button",
-      "refersTo": "button-tonal-danger",
-      "description": "Row-level destructive verb in admin tables.",
-      "html": "<button class=\"ds-btn-tonal\">Hapus</button>",
-      "css": ".ds-btn-tonal{font-family:ui-sans-serif, system-ui, sans-serif;background:#fee2e2;color:#b91c1c;font-size:12px;font-weight:600;padding:4px 10px;border:none;border-radius:8px;cursor:pointer;transition:background-color .15s}.ds-btn-tonal:hover{background:#fecaca}.ds-btn-tonal:focus-visible{outline:none;box-shadow:0 0 0 2px #dc2626}.ds-btn-tonal:active{background:#fca5a5}"
+      "refersTo": "button-small",
+      "description": "Row actions in tables.",
+      "html": "<button class=\"ds-kecil\">Ubah</button>",
+      "css": ".ds-kecil{display:inline-flex;align-items:center;min-height:36px;padding:4px 11px;border:1px solid #6b7f9c;border-radius:4px;background:transparent;color:#0b1f3a;font-family:'Schibsted Grotesk',sans-serif;font-size:14px;font-weight:650;cursor:pointer;transition:background-color .15s}.ds-kecil:hover{background:#c7d4e6}.ds-kecil:active{background:#c7d4e6}.ds-kecil:focus-visible{outline:3px solid #1a4580;outline-offset:2px}"
     },
     {
       "name": "Text Input",
       "kind": "input",
       "refersTo": "input",
-      "description": "Labelled form field.",
-      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Email Resmi Kampus</span><input class=\"ds-input\" placeholder=\"nama@student.kwikkiangie.ac.id\"></label>",
-      "css": ".ds-field{display:block;font-family:ui-sans-serif, system-ui, sans-serif;max-width:340px}.ds-label{display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:4px}.ds-input{box-sizing:border-box;width:100%;font-family:inherit;font-size:14px;color:#1e293b;background:#fff;padding:8px 12px;border:1px solid #cbd5e1;border-radius:12px}.ds-input::placeholder{color:#94a3b8}.ds-input:hover{border-color:#94a3b8}.ds-input:focus-visible{outline:none;border-color:transparent;box-shadow:0 0 0 2px #1a4580}"
+      "description": "Label above, hint below.",
+      "html": "<label class=\"ds-label\">Nama standar<input class=\"ds-isian\" placeholder=\"Akuntansi - Pedoman Skripsi 2024\"></label>",
+      "css": ".ds-label{display:block;font-family:'Schibsted Grotesk',sans-serif;font-size:15px;font-weight:650;color:#0b1f3a}.ds-isian{display:block;box-sizing:border-box;width:100%;min-height:48px;margin-top:6px;padding:0 14px;border:1px solid #6b7f9c;border-radius:4px;background:#fff;color:#0b1f3a;font:400 16px 'Schibsted Grotesk',sans-serif}.ds-isian:focus{outline:3px solid #1a4580;border-color:#1a4580}"
     },
     {
       "name": "Navigation Bar",
       "kind": "nav",
       "refersTo": "nav-bar",
-      "description": "Sticky navy top bar with brand mark and pill links.",
-      "html": "<nav class=\"ds-nav\"><span class=\"ds-mark\">Lu</span><span class=\"ds-brand\">Lulusin<small>IBI Kwik Kian Gie • Magang &amp; Tugas Akhir</small></span><a class=\"ds-link is-active\" href=\"#\">Dashboard</a><a class=\"ds-link\" href=\"#\">Chatbot RAG SOP</a><a class=\"ds-link ds-admin\" href=\"#\">Admin</a></nav>",
-      "css": ".ds-nav{font-family:ui-sans-serif, system-ui, sans-serif;display:flex;align-items:center;gap:6px;height:64px;padding:0 16px;background:#0b1f3a;color:#fff;box-shadow:0 4px 6px -1px rgb(0 0 0 / .1)}.ds-mark{width:36px;height:36px;border-radius:8px;background:#fbbf24;color:#0b1f3a;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}.ds-brand{font-weight:700;margin:0 16px 0 6px;line-height:1.2}.ds-brand small{display:block;font-weight:400;font-size:11px;color:#cbd5e1}.ds-link{color:#e2e8f0;text-decoration:none;font-size:14px;font-weight:500;padding:8px 14px;border-radius:8px;transition:background-color .15s}.ds-link:hover{background:#12315c}.ds-link.is-active{background:#1a4580;color:#fff}.ds-link:focus-visible{outline:2px solid #fcd34d;outline-offset:2px}.ds-admin{color:#fcd34d}"
+      "description": "Flat navy bar with a gold underline on the current page.",
+      "html": "<nav class=\"ds-nav\"><b>Lulusin</b><a href=\"#\">Dashboard</a><a href=\"#\" aria-current=\"page\">Cek dokumen</a></nav>",
+      "css": ".ds-nav{display:flex;gap:26px;min-height:60px;padding:0 32px;background:#0b1f3a;font-family:'Schibsted Grotesk',sans-serif;font-size:15px}.ds-nav b{display:flex;align-items:center;font:700 23px Tinos,'Times New Roman',serif;color:#fbbf24}.ds-nav a{display:flex;align-items:center;border-block:3px solid transparent;color:#d3deed;font-weight:500;text-decoration:none}.ds-nav a:hover{color:#fff}.ds-nav a[aria-current]{color:#fff;border-bottom-color:#fbbf24}.ds-nav a:focus-visible{outline:3px solid #fbbf24}"
     },
     {
-      "name": "Stat Tile",
-      "kind": "card",
-      "refersTo": "stat-tile",
-      "description": "Dashboard metric card.",
-      "html": "<div class=\"ds-stat\"><div class=\"ds-cap\">Rata-rata Kepatuhan</div><div class=\"ds-num\">87%</div><div class=\"ds-foot\">Dari 5 pemeriksaan terakhir</div></div>",
-      "css": ".ds-stat{font-family:ui-sans-serif, system-ui, sans-serif;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0 / .05);padding:20px;max-width:240px}.ds-cap{font-size:12px;font-weight:600;color:#64748b;text-transform:uppercase}.ds-num{margin-top:8px;font-size:30px;font-weight:700;color:#059669}.ds-foot{margin-top:4px;font-size:12px;color:#64748b}"
+      "name": "Tabs",
+      "kind": "nav",
+      "description": "Admin tabs and checker filters.",
+      "html": "<div class=\"ds-saring\"><a href=\"#\" aria-current=\"page\">Ringkasan</a><a href=\"#\">Pedoman</a></div>",
+      "css": ".ds-saring{display:flex;gap:22px;border-bottom:1px solid #b3c3d9;font-family:'Schibsted Grotesk',sans-serif;font-size:15px}.ds-saring a{display:flex;align-items:center;min-height:48px;border-bottom:3px solid transparent;color:#42546e;font-weight:550;text-decoration:none}.ds-saring a:hover{color:#0b1f3a}.ds-saring a[aria-current]{border-color:#0b1f3a;color:#0b1f3a;font-weight:700}.ds-saring a:focus-visible{outline:3px solid #1a4580}"
     },
     {
-      "name": "Filter Chips",
-      "kind": "chip",
-      "refersTo": "chip-filter",
-      "description": "Issue filter pills in the compliance report.",
-      "html": "<div class=\"ds-chips\"><button class=\"ds-chip is-active\">Semua</button><button class=\"ds-chip\">Tata Letak</button><button class=\"ds-chip\">Typo KBBI</button></div>",
-      "css": ".ds-chips{display:flex;gap:6px;font-family:ui-sans-serif, system-ui, sans-serif}.ds-chip{font-family:inherit;font-size:12px;font-weight:500;padding:4px 12px;border:none;border-radius:9999px;background:#f1f5f9;color:#334155;cursor:pointer;transition:background-color .15s}.ds-chip:hover{background:#e2e8f0}.ds-chip.is-active{background:#0b1f3a;color:#fff;font-weight:600}.ds-chip:focus-visible{outline:none;box-shadow:0 0 0 2px #1a4580}.ds-chip:active{background:#cbd5e1}"
-    },
-    {
-      "name": "Chat Thread",
+      "name": "Correction Row",
       "kind": "custom",
-      "refersTo": "chat-bubble-assistant",
-      "description": "User and assistant bubbles with cited pedoman sources.",
-      "html": "<div class=\"ds-thread\"><div class=\"ds-u\">Berapa margin kiri untuk skripsi?</div><div class=\"ds-a\"><div class=\"ds-ah\"><span>Asisten RAG IBI KKG</span><em>Cosine Similarity: 91,20%</em></div><p>Margin kiri naskah skripsi adalah <strong>3 cm</strong>; kanan, atas, dan bawah masing-masing 2,5 cm.</p><div class=\"ds-src\"><small>Sumber Pedoman Terverifikasi:</small><span><b>Pedoman Skripsi TI 2023/2024</b> • Hal. 14</span></div></div></div>",
-      "css": ".ds-thread{font-family:ui-sans-serif, system-ui, sans-serif;font-size:14px;display:flex;flex-direction:column;gap:12px;background:#f8fafc;padding:16px;max-width:520px}.ds-u{align-self:flex-end;max-width:82%;background:#0b1f3a;color:#fff;padding:12px 16px;border-radius:16px 2px 16px 16px;box-shadow:0 1px 2px rgb(0 0 0 / .05)}.ds-a{align-self:flex-start;max-width:88%;background:#fff;color:#334155;border:1px solid #e2e8f0;padding:14px 16px;border-radius:2px 16px 16px 16px;box-shadow:0 1px 2px rgb(0 0 0 / .05)}.ds-ah{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px}.ds-ah span{font-size:11px;font-weight:700;color:#1a4580;text-transform:uppercase;letter-spacing:.025em}.ds-ah em{font-style:normal;font-size:10px;font-weight:600;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:9999px;padding:2px 8px}.ds-a p{margin:0;line-height:1.65}.ds-src{margin-top:12px;padding-top:10px;border-top:1px solid #f1f5f9}.ds-src small{display:block;font-size:10px;font-weight:600;color:#64748b;text-transform:uppercase;margin-bottom:6px}.ds-src span{display:inline-block;font-size:11px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:6px;padding:2px 8px;color:#334155}"
+      "refersTo": "correction-selected",
+      "description": "Wrong value struck, right value bold, then how to fix it.",
+      "html": "<div class=\"ds-cat\" tabindex=\"0\"><div>Margin kiri <del>4 cm</del> <ins>3 cm</ins></div><p>Layout, Margins, Custom Margins</p></div>",
+      "css": ".ds-cat{padding:12px;border-bottom:1px solid #b3c3d9;font-family:'Schibsted Grotesk',sans-serif;font-size:18px;color:#0b1f3a;cursor:pointer}.ds-cat:hover{background:#e7edf6}.ds-cat:active{background:#fff}.ds-cat:focus-visible{outline:3px solid #1a4580}.ds-cat del{color:#b91c1c;font-weight:500;text-decoration-thickness:2px}.ds-cat ins{font-weight:750;text-decoration:none}.ds-cat p{margin:4px 0 0;font-size:15px;color:#42546e}"
     },
     {
-      "name": "Compliance Score Header",
+      "name": "Page Figure",
       "kind": "custom",
-      "refersTo": "card",
-      "description": "Report header with status-colored compliance score.",
-      "html": "<div class=\"ds-rep\"><div><span class=\"ds-badge\">Skripsi • Standar: IBI KKG</span><h3>contoh_skripsi.docx</h3><p>412 paragraf • 9.820 kata</p></div><div class=\"ds-score\"><small>Skor Kepatuhan</small><b>72%</b></div></div>",
-      "css": ".ds-rep{font-family:ui-sans-serif, system-ui, sans-serif;display:flex;justify-content:space-between;align-items:center;gap:16px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 1px 2px rgb(0 0 0 / .05);padding:24px;max-width:560px}.ds-badge{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;background:#e6eef8;color:#0b1f3a;border-radius:9999px;padding:2px 10px}.ds-rep h3{margin:4px 0 0;font-size:18px;font-weight:700;color:#0f172a}.ds-rep p{margin:2px 0 0;font-size:12px;color:#64748b}.ds-score{text-align:right}.ds-score small{display:block;font-size:12px;font-weight:500;color:#64748b}.ds-score b{font-size:30px;font-weight:800;color:#d97706}"
+      "refersTo": "sheet",
+      "description": "A page to scale. The shading is the margin difference.",
+      "html": "<div class=\"ds-kertas\"><i></i><span><del>4 cm</del><br>3 cm</span><p><b>BAB I PENDAHULUAN</b><br>Pada <u>praktek</u> di kampus, mahasiswa mengurus berkas magang.</p></div>",
+      "css": ".ds-kertas{position:relative;width:315px;height:445px;background:#fff;box-shadow:0 1px 2px rgba(11,31,58,.18),0 14px 30px -14px rgba(11,31,58,.4);}.ds-kertas i{position:absolute;inset:0 auto 0 45px;width:15px;background:rgba(185,28,28,.16);border-left:1px dashed #b91c1c;border-right:1px solid #b91c1c}.ds-kertas span{position:absolute;left:4px;top:46%;font-family:'Schibsted Grotesk',sans-serif;font-size:12px;font-weight:650;color:#b91c1c}.ds-kertas p{position:absolute;left:62px;right:38px;top:38px;margin:0;font:400 12px/1.7 Tinos,'Times New Roman',serif;color:#111}.ds-kertas u{text-decoration:underline wavy #b91c1c 1.2px}"
+    },
+    {
+      "name": "Guideline Quote",
+      "kind": "custom",
+      "refersTo": "sheet",
+      "description": "The source of a chat answer, shown as a sheet.",
+      "html": "<div class=\"ds-pedoman\"><b>Pedoman Skripsi TI 2023/2024</b><p>Telah menyelesaikan minimal 128 SKS dengan IPK minimal 2,00.</p><footer>Hal. 5</footer></div>",
+      "css": ".ds-pedoman{max-width:560px;padding:26px 34px 16px;background:#fff;color:#0b1f3a;font:400 17px/1.6 Tinos,'Times New Roman',serif;box-shadow:0 1px 2px rgba(11,31,58,.18),0 14px 30px -14px rgba(11,31,58,.4);}.ds-pedoman footer{margin-top:16px;text-align:center}"
     }
   ],
   "narrative": {
-    "northStar": "The Study Companion",
-    "overview": "Lulusin sits beside a student in the weeks before a submission deadline. It isn't an office window to queue at. It's a calm, competent helper that already knows the pedoman by heart. Visually that means a quiet slate canvas, white working surfaces, and one institutional color, Almamater Navy, carrying every action and every \"you are here.\" Toga Gold is the small spark of graduation: the mark, the one big invitation to act, the admin's privileged door.\n\nThe system is an Operate-mode tool. Students and staff come to finish a job: ask an SOP question, read a format finding, publish a guideline. So density is moderate, text is compact (body at 14px, labels at 12px), and measurements are shown plainly as numbers: compliance %, margins in cm, cosine similarity. Trust comes from showing the evidence (a cited source, a ✓/✗ against the standard), not from decoration.\n\nTwo worlds are explicitly rejected. **The old campus portal:** cramped gray tables, tiny link-only actions, 2000s SIAKAD density with no hierarchy. **The generic AI-SaaS look:** purple gradients, glassmorphism, sparkle icons, the chatbot staged as a magic hero. Lulusin is grounded and institutional, never mystical.",
+    "northStar": "Naskah yang sedang dikoreksi",
+    "overview": "Lulusin looks like the moment a supervisor hands a draft back: white pages on a blue desk, wrong values struck through in red, the right value written beside them, and a gold highlighter over the part being discussed. The student's own page is the main picture in the product. It is drawn to scale from the measured document, so a margin that is 1 cm too wide looks 1 cm too wide.\n\nThis is a tool people use to finish a job, on a laptop next to Word or on a phone between classes. The page answers \"what do I fix, and where?\" before anything else. Text is large enough to read without effort, lists run down the page in plain rows, and every claim sits next to its evidence: a finding next to the place on the page, an answer next to the guideline page it came from.\n\nTwo looks are rejected. **The old campus portal:** cramped gray tables, tiny link-only actions, no hierarchy. **The generic AI product:** grids of identical rounded cards, gradient banners over number tiles, sparkle icons, status pills everywhere, small uppercase labels above every heading, and the chatbot staged as a magic hero.",
     "keyCharacteristics": [
-      "One brand ink (Almamater Navy) for actions, active nav, user chat bubbles and headings of record.",
-      "Toga Gold used sparingly as a highlight, never as a body or background color.",
-      "White cards on a slate-50 canvas, hairline borders, whisper-soft shadow.",
-      "Soft, friendly corners (12–16px) on containers and controls; pills for status and filters.",
-      "Pass / caution / fail color triad applied to every measured result.",
-      "System sans throughout, compact sizes, semibold labels."
+      "A blue desk as the ground, with white used only for paper and form fields.",
+      "Page figures drawn to scale from measured centimeters.",
+      "Corrections written as strike-through plus replacement, in words the student can act on.",
+      "Gold as highlighter, selection and the one primary action.",
+      "Two self-hosted typefaces: a grotesk for the interface, a Times-width serif for the manuscript.",
+      "Rows separated by hairlines instead of cards."
     ],
     "rules": [
       {
-        "name": "The One Ink Rule",
-        "body": "Almamater Navy is the only color that means \"do this\" or \"you are here.\" Never introduce a second action color.",
+        "name": "The White Is Paper Rule",
+        "body": "White means a sheet of paper or a field to fill in. Lists, headings, answers and tables sit directly on the desk.",
         "section": "colors"
       },
       {
-        "name": "The Gold Is a Medal Rule",
-        "body": "Toga Gold appears at most once per view as an action (the primary invitation) plus the brand mark. If two gold buttons compete, one is wrong.",
+        "name": "The Highlighter Rule",
+        "body": "Gold marks the thing being discussed or the one main action of a section. It is never text on a light background, and never a decoration.",
         "section": "colors"
       },
       {
-        "name": "The Status Speaks Only of Results Rule",
-        "body": "Emerald, amber and red describe a measured outcome or a destructive consequence, never decoration or category.",
+        "name": "The Red Pen Rule",
+        "body": "Red means something is wrong or will be removed. Status is always written in words too, so color never carries the meaning alone.",
         "section": "colors"
       },
       {
-        "name": "The Readable Floor Rule",
-        "body": "Nothing a user must read goes below 11px. 10px is reserved for the similarity pill and citation caption and should not spread.",
+        "name": "The Serif Is the Manuscript Rule",
+        "body": "Tinos appears only on things that come from a document, plus the brand mark and the login cover, which imitates a bound thesis. Buttons, headings and labels never use it.",
         "section": "typography"
       },
       {
-        "name": "The Border Before Shadow Rule",
-        "body": "Separate surfaces with the Hairline border first. Add shadow beyond Whisper only for elements that truly float over content (sticky nav, login card).",
+        "name": "The 14 Pixel Floor Rule",
+        "body": "Text people need to read is 14px or larger. Only measurements and excerpts drawn on a page figure may be smaller, and the same information is always given in the list beside it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Only Paper Casts a Shadow Rule",
+        "body": "Buttons, menus, rows and messages have no shadow. If an element needs one to be noticed, fix its position or size instead.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** use Almamater Navy (#0b1f3a) for every primary action, active state and the user's voice in chat.",
-      "**Do** show the evidence next to every claim: cited pedoman page for answers, measured value plus standard for format findings.",
-      "**Do** color measured results with the triad only: Pass ≥ 85%, Caution 65–84%, Fail < 65%.",
-      "**Do** build surfaces as white cards (16px radius, #e2e8f0 hairline, Whisper shadow) on the #f8fafc canvas.",
-      "**Do** keep UI copy in friendly-formal Bahasa Indonesia, and keep text at or above 11px."
+      "Do show the page itself when the subject is a page, drawn from measured values.",
+      "Do write corrections as wrong value struck through, then right value in bold.",
+      "Do put lists, answers and tables directly on the desk (#dbe4f0), and keep white for paper and fields.",
+      "Do keep one gold button per section.",
+      "Do write all interface text in plain Bahasa Indonesia, with decimal commas and Indonesian month names.",
+      "Do name the consequence and the count on destructive actions.",
+      "Do self-host every font and script."
     ],
     "donts": [
-      "**Don't** drift toward the old campus portal: no cramped gray tables without hierarchy, no link-only actions, no tiny gray text below Ink Muted (#64748b).",
-      "**Don't** drift toward the generic AI-SaaS look: no purple gradients, glassmorphism, sparkle/magic icons, or chatbot-as-hero theatrics.",
-      "**Don't** use Toga Gold (#fbbf24) for body text, large backgrounds, or more than one competing action per view.",
-      "**Don't** use emerald/amber/red as decoration or for categories.",
-      "**Don't** add shadows heavier than Whisper to in-flow cards. Floating (`shadow-2xl`) belongs to the login card alone."
+      "Don't build grids of identical rounded cards or tiles with one big number each.",
+      "Don't use gradients, glass effects, sparkle or robot icons, or square icon boxes that say \"AI\" or \"DOCX\".",
+      "Don't use pill badges for status or category. Write the word.",
+      "Don't put a small uppercase label above a heading.",
+      "Don't use gold (#fbbf24) as text on a light background.",
+      "Don't use text lighter than Redup (#42546e) on the desk.",
+      "Don't use Tinos for interface text.",
+      "Don't give a shadow to anything that isn't paper."
     ]
   }
 }

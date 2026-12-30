@@ -10,6 +10,11 @@
 - `foreign_terms.txt` — kamus istilah asing. Istilah yang juga ada di KBBI otomatis
   dianggap serapan, kecuali yang tercantum di `FOREIGN_DESPITE_KBBI`
   (`app/services/doc_checker_service.py`), misalnya *email* (di KBBI berarti enamel).
+- `english_words.txt` — sekitar 60 ribu kata Inggris umum dari SCOWL ukuran 10–50 (paket npm `wordlist-english`
+  1.2.1, izin di `LICENSE_SCOWL.txt`), sudah dikurangi lema KBBI dan kata umum Indonesia. Jangan disunting;
+  istilah baru cukup ditambahkan ke `foreign_terms.txt`.
+- `english_name_words.txt` — kata Inggris yang juga nama orang (mis. *Brown*, *Grace*). Bila berhuruf awal
+  kapital, kata ini hanya ditandai kalau berdampingan dengan istilah asing lain.
 - `product_names.txt` — nama produk yang memuat kata asing umum (mis. Visual Studio Code).
   Tidak dituntut cetak miring karena pedoman mengecualikan nama.
 

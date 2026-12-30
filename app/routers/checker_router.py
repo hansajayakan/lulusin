@@ -3,6 +3,7 @@ import html
 import io
 import json
 import zipfile
+import zlib
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -19,22 +20,22 @@ from app.services.doc_checker_service import (
     group_issues,
     score_breakdown,
 )
+from app.services.ignored_names_service import add_name, covers, ignored_names, is_ignored, save_names, term_of
+from app.services.revision_view_service import manuscript_marks, revision_view, standard_figure
 from app.templating import templates
 
 router = APIRouter(tags=["Automatic Document Quality Checker"])
 
 MAX_UPLOAD_SIZE_BYTES = 15 * 1024 * 1024  # 15 MB
 MAX_DB_INT = 2**31 - 1  # id di luar rentang INTEGER membuat query gagal (500) alih-alih 404
-# Versi lama berhenti mencatat setelah sekian temuan (lihat _report_from_row)
+# Versi lama berhenti mencatat setelah sekian temuan (lihat report_from_row)
 LEGACY_FONT_CAP, LEGACY_SPACING_CAP = 35, 25
 MAX_UNCOMPRESSED_BYTES = 250 * 1024 * 1024  # proteksi "zip bomb" (.docx adalah arsip ZIP)
 
 
 def _error_box(message_html: str) -> HTMLResponse:
     return HTMLResponse(
-        '<div role="alert" tabindex="-1" data-result-focus '
-        'class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">'
-        f"{message_html}</div>"
+        f'<div role="alert" tabindex="-1" data-result-focus class="pesan-galat">{message_html}</div>'
     )
 
 
@@ -86,9 +87,24 @@ def _get_own_check(db: Session, user: User, check_id: int) -> DocumentCheck:
     return check_row
 
 
-def _report_from_row(row: DocumentCheck) -> dict:
-    """Satu-satunya sumber data laporan, sehingga hasil baru, riwayat, dan refresh selalu sama."""
+def _latest_check(db: Session, user: User) -> DocumentCheck | None:
+    return (
+        db.query(DocumentCheck)
+        .filter(DocumentCheck.user_id == user.id)
+        .order_by(DocumentCheck.checked_at.desc(), DocumentCheck.id.desc())
+        .first()
+    )
+
+
+def report_from_row(row: DocumentCheck, just_ignored: int = 0) -> dict:
+    """
+    Satu-satunya sumber data laporan, sehingga hasil baru, riwayat, dan refresh selalu sama.
+    just_ignored: nomor baris yang baru saja diabaikan; tempatnya diisi tombol Batalkan.
+    """
     summary = json.loads(row.summary_json) if row.summary_json else {}
+    anchors = summary.get("anchors") or []
+    if len(anchors) != len(row.issues):  # hasil versi lama: letaknya di naskah tidak tercatat
+        anchors = [None] * len(row.issues)
     issues = [
         {
             "category": i.category,
@@ -98,12 +114,25 @@ def _report_from_row(row: DocumentCheck) -> dict:
             "expected_standard": i.expected_standard,
             "suggestion": i.suggestion,
             "context_snippet": i.context_snippet or "",
+            "anchor": anchor,
         }
-        for i in row.issues
+        for i, anchor in zip(row.issues, anchors)
     ]
     standard = summary.get("standard")  # kosong pada hasil dari versi lama
     spacing = sum(1 for i in issues if i["found_value"].startswith("Spasi baris:"))
     fonts = sum(1 for i in issues if i["category"] == "Font & Spasi") - spacing
+    all_rows = group_issues(issues)
+    names = summary.get("ignored", [])
+    for n, item in enumerate(all_rows, start=1):  # nomor tetap sama walau ada nama yang diabaikan
+        item["n"] = n
+        item["ignored"] = is_ignored(names, item["category"], item["found_value"])
+    rows = [r for r in all_rows if not r["ignored"]]
+    skipped = [term_of(r["category"], r["found_value"]) for r in all_rows if r["ignored"]]
+    sections = summary.get("sections", [])
+    view = revision_view([r for r in all_rows if not r["ignored"] or r["n"] == just_ignored], sections, {
+        "Tata Letak": row.layout_issues, "Font & Spasi": row.font_spacing_issues,
+        "Typo KBBI": row.typo_issues, "Istilah Asing": row.italic_issues,
+    })
     return {
         "filename": row.filename,
         "doc_type": row.doc_type,
@@ -123,12 +152,24 @@ def _report_from_row(row: DocumentCheck) -> dict:
             "typo_issues": row.typo_issues, "italic_issues": row.italic_issues,
         }),
         "default_font": summary.get("default_font", "N/A"),
-        "sections": summary.get("sections", []),
+        "sections": sections,
         "standard": standard,
         "prodi_notice": summary.get("prodi_notice"),
         "maybe_truncated": not standard and (fonts >= LEGACY_FONT_CAP or spacing >= LEGACY_SPACING_CAP),
-        "rows": group_issues(issues),
+        "rows": rows,
+        "view": view,
+        # Nama yang ada di dokumen ini saja; sisanya tetap terbawa untuk pemeriksaan berikutnya
+        "ignored": [{"name": name, "count": count} for name in names
+                    if (count := sum(covers(name, term) for term in skipped))],
+        # Yang diabaikan ikut dikirim supaya tandanya bisa kembali tanpa menggambar ulang naskah
+        "manuscript": manuscript_marks(all_rows, sections, summary.get("file")),
     }
+
+
+def profile_figure(p: FormatProfile | None) -> dict | None:
+    """Gambar halaman untuk standar yang dipilih."""
+    return p and standard_figure({"left": p.margin_left_cm, "right": p.margin_right_cm,
+                                  "top": p.margin_top_cm, "bottom": p.margin_bottom_cm})
 
 
 def _render_checker_page(request: Request, db: Session, user: User, check_row: DocumentCheck | None = None):
@@ -140,10 +181,11 @@ def _render_checker_page(request: Request, db: Session, user: User, check_row: D
         "history": _recent_checks(db, user),
         "profiles": fps.active_profiles(db),
         "selected_profile": selected,
+        "standard_page": profile_figure(selected),
         "prodi_notice": fps.prodi_notice(db, selected, user.program_studi),
     }
     if check_row:
-        context |= {"check_id": check_row.id, "report": _report_from_row(check_row)}
+        context |= {"check_id": check_row.id, "report": report_from_row(check_row)}
     return templates.TemplateResponse(request=request, name="checker.html", context=context)
 
 
@@ -178,7 +220,7 @@ async def profile_summary(
         raise HTTPException(status_code=404, detail="Profil standar tidak ditemukan.")
     return templates.TemplateResponse(
         request=request, name="partials/checker_standard.html",
-        context={"p": prof, "oob_notice": True, "prodi_notice": fps.prodi_notice(db, prof, user.program_studi)},
+        context={"p": prof, "standard_page": profile_figure(prof), "oob_notice": True, "prodi_notice": fps.prodi_notice(db, prof, user.program_studi)},
     )
 
 
@@ -261,6 +303,9 @@ async def analyze_document(
                 "sections": report["sections"],
                 "standard": report["standard"],
                 "body_detected": report["body_detected"],
+                # Letak temuan dan sidik berkas, supaya naskah bisa ditandai di browser tanpa menyimpan isinya
+                "anchors": [item["anchor"] for item in report["issues"]],
+                "file": {"size": size, "crc": zlib.crc32(raw_bytes)},
                 "prodi_notice": fps.prodi_notice(db, profile, user.program_studi),
             },
             ensure_ascii=False,
@@ -280,6 +325,9 @@ async def analyze_document(
         )
         for item in report["issues"]
     ]
+    names = ignored_names(_latest_check(db, user))
+    if names:
+        save_names(check_row, names)
     db.add(check_row)
     db.commit()
     db.refresh(check_row)
@@ -289,7 +337,7 @@ async def analyze_document(
         name="partials/checker_result.html",
         context={
             "check_id": check_row.id,
-            "report": _report_from_row(check_row),
+            "report": report_from_row(check_row),
             "history": _recent_checks(db, user),
             "oob_history": True,
         },
@@ -308,8 +356,40 @@ async def load_previous_check(
     return templates.TemplateResponse(
         request=request,
         name="partials/checker_result.html",
-        context={"check_id": check_row.id, "report": _report_from_row(check_row)},
+        context={"check_id": check_row.id, "report": report_from_row(check_row)},
         headers={"HX-Push-Url": f"/checker/{check_row.id}"},
+    )
+
+
+@router.post("/api/checker/result/{check_id}/nama", response_class=HTMLResponse)
+def ignore_name(
+    request: Request,
+    check_id: int,
+    istilah: str = Form(..., max_length=500),
+    abaikan: bool = Form(True),
+    baris: int = Form(0),
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    """Tombol "Ini nama, abaikan" dan "Batalkan". Berlaku untuk semua kemunculan nama itu di hasil ini."""
+    check_row = _get_own_check(db, user, check_id)
+    if abaikan and istilah not in {term_of(i.category, i.found_value) for i in check_row.issues}:
+        raise HTTPException(status_code=404, detail="Istilah ini tidak ada di hasil pemeriksaan.")
+    # Pemeriksaan berikutnya membaca daftar dari hasil terbaru, jadi hasil itu ikut diperbarui
+    for row in sorted({check_row, _latest_check(db, user)}, key=lambda r: r.id):
+        db.refresh(row, with_for_update=True)  # dua klik bersamaan tidak saling menimpa
+        names = ignored_names(row)
+        save_names(row, add_name(names, istilah) if abaikan else [n for n in names if n != istilah])
+    db.commit()
+    return templates.TemplateResponse(
+        request=request,
+        name="partials/checker_result.html",
+        context={
+            "check_id": check_row.id,
+            "report": report_from_row(check_row, just_ignored=baris if abaikan else 0),
+            "history": _recent_checks(db, user),
+            "oob_history": True,
+        },
     )
 
 
@@ -328,7 +408,9 @@ async def export_check_csv(
         "No", "Kategori", "Tingkat", "Lokasi",
         "Temuan Dokumen", "Standar Pedoman IBI KKG", "Saran Perbaikan", "Cuplikan Teks", "Teks untuk Ctrl+F di Word",
     ])
-    for idx, issue in enumerate(check_row.issues, start=1):
+    names = ignored_names(check_row)
+    issues = [i for i in check_row.issues if not is_ignored(names, i.category, i.found_value)]
+    for idx, issue in enumerate(issues, start=1):
         writer.writerow([
             idx, issue.category, issue.severity, issue.location,
             _csv_safe(issue.found_value), _csv_safe(issue.expected_standard),

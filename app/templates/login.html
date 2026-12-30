@@ -1,177 +1,126 @@
 {% extends "base.html" %}
 {% block title %}Masuk — {{ app_name }}{% endblock %}
 
-{% block content %}
-<div class="min-h-[calc(100vh-56px)] flex items-center justify-center bg-gradient-to-br from-ibikkg-900 via-ibikkg-800 to-slate-900 px-4 py-10">
-    <div class="max-w-4xl w-full grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl shadow-2xl overflow-hidden">
-        <!-- Panel Informasi Kampus -->
-        <div class="md:col-span-5 bg-ibikkg-900 text-white p-8 flex flex-col justify-between">
-            <div>
-                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-semibold mb-5">
-                    Akses Eksklusif Sivitas IBI KKG
-                </div>
-                <h1 class="text-2xl font-bold leading-snug">
-                    Lulusin
-                </h1>
-                <p class="mt-2 text-sm text-slate-300 leading-relaxed">
-                    Asisten cerdas magang &amp; skripsi: tanya SOP pedoman kampus dan periksa kualitas dokumen sebelum dicetak. Pendamping SIMTA untuk mahasiswa IBI Kwik Kian Gie.
-                </p>
+{% macro tombol_sandi(id) %}<button type="button" data-sandi="{{ id }}" aria-controls="{{ id }}">Tampilkan</button>{% endmacro %}
 
-                <div class="mt-7 space-y-4 text-xs text-slate-200">
-                    <div class="flex items-start gap-3">
-                        <span class="w-6 h-6 rounded-md bg-ibikkg-700 flex items-center justify-center font-bold shrink-0">1</span>
-                        <div>
-                            <div class="font-semibold text-white">Chatbot SOP 24 jam</div>
-                            <p class="text-slate-300">Tanya aturan magang dan skripsi. Jawabannya diambil dari buku pedoman kampus, lengkap dengan sumbernya.</p>
+{% block content %}
+<div class="buka">
+    <div class="sampul">
+        <div>
+            <strong>LULUSIN</strong>
+            <p class="sub"><span>Tanya pedoman dan periksa naskah</span><span>magang dan skripsi</span><span>sebelum dicetak</span></p>
+        </div>
+        <p class="kampus">INSTITUT BISNIS DAN INFORMATIKA<br>KWIK KIAN GIE</p>
+    </div>
+
+    <div class="formulir">
+        <div>
+            <h1 id="judul-form" class="judul-1" tabindex="-1">Masuk</h1>
+            <div id="auth-alert" role="alert" class="mt-4 empty:hidden"></div>
+
+            <div id="panel-login">
+                <form id="form-login" hx-post="/api/auth/login" hx-target="#auth-alert" hx-swap="innerHTML"
+                      hx-disabled-elt="find button[type='submit']">
+                    <div>
+                        <label for="login-email" class="label">Email kampus</label>
+                        <input id="login-email" aria-describedby="login-email-hint" type="email" name="email" required autocomplete="username" maxlength="150"
+                               placeholder="nim@student.{{ allowed_domain }}" class="isian" />
+                        <p id="login-email-hint" class="bantu">Gunakan email kampus {{ allowed_domain_label }}.</p>
+                    </div>
+                    <div>
+                        <label for="login-password" class="label">Kata sandi</label>
+                        <div class="sandi">
+                            <input id="login-password" type="password" name="password" required autocomplete="current-password" class="isian" />
+                            {{ tombol_sandi('login-password') }}
                         </div>
                     </div>
-                    <div class="flex items-start gap-3">
-                        <span class="w-6 h-6 rounded-md bg-ibikkg-700 flex items-center justify-center font-bold shrink-0">2</span>
+                    <button type="submit" id="btn-login" class="tombol utama">Masuk</button>
+                </form>
+                <p class="mt-6">Belum punya akun? <button type="button" class="tautan py-1.5" data-form="register">Daftar dengan email kampus</button></p>
+            </div>
+
+            <div id="panel-register" hidden>
+                <form id="form-register" hx-post="/api/auth/register" hx-target="#auth-alert" hx-swap="innerHTML"
+                      hx-disabled-elt="find button[type='submit']">
+                    <div class="dua">
                         <div>
-                            <div class="font-semibold text-white">Automatic Document Quality Checker</div>
-                            <p class="text-slate-300">Periksa kertas, margin, font, spasi, ejaan KBBI, dan istilah asing di dokumen Word (.docx).</p>
+                            <label for="register-name" class="label">Nama lengkap</label>
+                            <input id="register-name" type="text" name="full_name" required minlength="3" maxlength="120" autocomplete="name" class="isian" />
+                        </div>
+                        <div>
+                            <label for="register-nim" class="label">NIM, NIDN, atau NIP</label>
+                            <input id="register-nim" type="text" name="nim" required minlength="5" maxlength="20" pattern="[A-Za-z0-9\-]+" class="isian" />
                         </div>
                     </div>
-                    <div class="flex items-start gap-3">
-                        <span class="w-6 h-6 rounded-md bg-amber-500 text-ibikkg-900 flex items-center justify-center font-bold shrink-0">@</span>
+                    <div class="dua">
                         <div>
-                            <div class="font-semibold text-amber-300">Khusus Email Kampus *.{{ allowed_domain }}</div>
-                            <p class="text-slate-300">Menerima @{{ allowed_domain }} beserta seluruh subdomainnya (mis. @student.{{ allowed_domain }}) untuk mahasiswa, dosen, dan staf IBI KKG.</p>
+                            <label for="register-role" class="label">Daftar sebagai</label>
+                            <select id="register-role" name="role" class="isian">
+                                {% for value, label in role_options %}
+                                <option value="{{ value }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div>
+                            <label for="register-prodi" class="label">Program studi</label>
+                            <select id="register-prodi" name="program_studi" class="isian">
+                                {% for prodi in program_studi_options %}
+                                <option value="{{ prodi }}">{{ prodi }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                     </div>
-                </div>
+                    <div>
+                        <label for="register-email" class="label">Email kampus</label>
+                        <input id="register-email" aria-describedby="register-email-hint" type="email" name="email" required maxlength="150" autocomplete="email"
+                               placeholder="nim@student.{{ allowed_domain }}" class="isian" />
+                        <p id="register-email-hint" class="bantu">Gunakan email kampus {{ allowed_domain_label }}.</p>
+                    </div>
+                    <div>
+                        <label for="register-password" class="label">Kata sandi</label>
+                        <div class="sandi">
+                            <input id="register-password" aria-describedby="register-password-hint" type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password" class="isian" />
+                            {{ tombol_sandi('register-password') }}
+                        </div>
+                        <p id="register-password-hint" class="bantu">Minimal 8 karakter, berisi huruf dan angka.</p>
+                    </div>
+                    <button type="submit" class="tombol utama">Daftar dan masuk</button>
+                </form>
+                <p class="mt-6">Sudah punya akun? <button type="button" class="tautan py-1.5" data-form="login">Masuk</button></p>
             </div>
 
             {% if show_demo %}
-            <div class="mt-8 pt-5 border-t border-ibikkg-700 text-[11px] text-slate-300">
-                <div class="font-semibold text-amber-300 mb-1">Akun demo untuk mencoba:</div>
-                <div>Email: <code class="text-white">{{ demo_email }}</code></div>
-                <div>Kata sandi: <code class="text-white">{{ demo_password }}</code></div>
+            <div class="pesan mt-6">
+                <strong class="font-semibold">Akun demo untuk mencoba</strong>
+                <div class="break-words">Email: {{ demo_email }}</div>
+                <div class="break-words">Kata sandi: {{ demo_password }}</div>
             </div>
             {% endif %}
-        </div>
 
-        <!-- Panel Form Login & Registrasi -->
-        <div class="md:col-span-7 p-8">
-            <div class="flex border-b border-slate-200 mb-6">
-                <button id="tab-login" type="button" onclick="switchAuthTab('login')"
-                        class="flex-1 pb-3 text-sm font-semibold border-b-2 border-ibikkg-800 text-ibikkg-900 transition">
-                    Masuk (Login)
-                </button>
-                <button id="tab-register" type="button" onclick="switchAuthTab('register')"
-                        class="flex-1 pb-3 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition">
-                    Daftar Akun Kampus
-                </button>
-            </div>
-
-            <div id="auth-alert" role="alert" class="mb-4"></div>
-
-            <!-- Form Login -->
-            <form id="form-login"
-                  hx-post="/api/auth/login"
-                  hx-target="#auth-alert"
-                  hx-swap="innerHTML"
-                  hx-disabled-elt="find button[type='submit']"
-                  class="space-y-4">
-                <div>
-                    <label for="login-email" class="block text-xs font-semibold text-slate-700 mb-1">Email Resmi Kampus</label>
-                    <input id="login-email" aria-describedby="login-email-hint" type="email" name="email" required autocomplete="username" maxlength="150"
-                           placeholder="nim@student.{{ allowed_domain }}"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
-                    <p id="login-email-hint" class="mt-1 text-[11px] text-slate-500">Wajib menggunakan email kampus <strong>{{ allowed_domain_label }}</strong>.</p>
-                </div>
-                <div>
-                    <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi</label>
-                    <input id="login-password" type="password" name="password" required autocomplete="current-password" placeholder="••••••••"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
-                </div>
-                <button type="submit" id="btn-login"
-                        class="w-full py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold shadow transition">
-                    Masuk ke Sistem
-                </button>
-            </form>
-
-            <!-- Form Register -->
-            <form id="form-register"
-                  hx-post="/api/auth/register"
-                  hx-target="#auth-alert"
-                  hx-swap="innerHTML"
-                  hx-disabled-elt="find button[type='submit']"
-                  class="space-y-3.5 hidden">
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="register-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap</label>
-                        <input id="register-name" type="text" name="full_name" required minlength="3" maxlength="120" autocomplete="name" placeholder="Nama sesuai data kampus"
-                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
-                    </div>
-                    <div>
-                        <label for="register-nim" class="block text-xs font-semibold text-slate-700 mb-1">NIM / NIDN / NIP</label>
-                        <input id="register-nim" type="text" name="nim" required minlength="5" maxlength="20" pattern="[A-Za-z0-9\-]+" placeholder="mis. 51230001"
-                               class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
-                    </div>
-                </div>
-                <div>
-                    <label for="register-role" class="block text-xs font-semibold text-slate-700 mb-1">Daftar Sebagai</label>
-                    <select id="register-role" name="role"
-                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700 bg-white">
-                        {% for value, label in role_options %}
-                        <option value="{{ value }}">{{ label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div>
-                    <label for="register-prodi" class="block text-xs font-semibold text-slate-700 mb-1">Program Studi</label>
-                    <select id="register-prodi" name="program_studi"
-                            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700 bg-white">
-                        {% for prodi in program_studi_options %}
-                        <option value="{{ prodi }}">{{ prodi }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div>
-                    <label for="register-email" class="block text-xs font-semibold text-slate-700 mb-1">Email Kampus (@{{ allowed_domain }} / @student.{{ allowed_domain }})</label>
-                    <input id="register-email" type="email" name="email" required maxlength="150" autocomplete="email" placeholder="nim@student.{{ allowed_domain }}"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
-                </div>
-                <div>
-                    <label for="register-password" class="block text-xs font-semibold text-slate-700 mb-1">Kata Sandi (min. 8 karakter, huruf &amp; angka)</label>
-                    <input id="register-password" type="password" name="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="Minimal 8 karakter, kombinasi huruf &amp; angka"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-ibikkg-700" />
-                </div>
-                <button type="submit"
-                        class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow transition">
-                    Daftar &amp; Masuk
-                </button>
-            </form>
+            <p class="mt-6 text-sm"><a href="/cara-kerja" class="tautan">Cara kerja Lulusin</a></p>
         </div>
     </div>
 </div>
 {% endblock %}
 
+{% block footer %}{% endblock %}
+
 {% block scripts %}
 <script>
-function switchAuthTab(mode) {
-    const fLogin = document.getElementById('form-login');
-    const fReg = document.getElementById('form-register');
-    const tLogin = document.getElementById('tab-login');
-    const tReg = document.getElementById('tab-register');
-    document.getElementById('auth-alert').innerHTML = '';
-
-    if (mode === 'login') {
-        fLogin.classList.remove('hidden');
-        fReg.classList.add('hidden');
-        tLogin.classList.add('border-ibikkg-800', 'text-ibikkg-900');
-        tLogin.classList.remove('border-transparent', 'text-slate-500');
-        tReg.classList.remove('border-ibikkg-800', 'text-ibikkg-900');
-        tReg.classList.add('border-transparent', 'text-slate-500');
-    } else {
-        fReg.classList.remove('hidden');
-        fLogin.classList.add('hidden');
-        tReg.classList.add('border-ibikkg-800', 'text-ibikkg-900');
-        tReg.classList.remove('border-transparent', 'text-slate-500');
-        tLogin.classList.remove('border-ibikkg-800', 'text-ibikkg-900');
-        tLogin.classList.add('border-transparent', 'text-slate-500');
-    }
-}
+const judulForm = document.getElementById('judul-form');
+document.querySelectorAll('[data-form]').forEach((btn) => btn.addEventListener('click', () => {
+    const daftar = btn.dataset.form === 'register';
+    document.getElementById('panel-login').hidden = daftar;
+    document.getElementById('panel-register').hidden = !daftar;
+    document.getElementById('auth-alert').replaceChildren();
+    judulForm.textContent = daftar ? 'Daftar akun' : 'Masuk';
+    judulForm.focus();
+}));
+document.querySelectorAll('[data-sandi]').forEach((btn) => btn.addEventListener('click', () => {
+    const isian = document.getElementById(btn.dataset.sandi);
+    const buka = isian.type === 'password';
+    isian.type = buka ? 'text' : 'password';
+    btn.textContent = buka ? 'Sembunyikan' : 'Tampilkan';
+}));
 </script>
 {% endblock %}

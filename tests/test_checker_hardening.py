@@ -169,10 +169,11 @@ def test_hasil_punya_url_dan_bertahan_saat_refresh(mahasiswa):
     url = r.headers["HX-Push-Url"]
     assert re.fullmatch(r"/checker/\d+", url) and "data-result-focus" in r.text
     hal = c.get(url)
-    assert "uji.docx" in hal.text and "Skor Kepatuhan" in hal.text and "Belum Ada Hasil" not in hal.text
+    assert "uji.docx" in hal.text and "Skor Kepatuhan" in hal.text and "Belum siap cetak" in hal.text
     assert hal.text.count('id="checker-history"') == 1 and f'href="{url}"' in hal.text
     assert hal.headers["cache-control"] == "no-store"
-    assert "Belum Ada Hasil Pemindaian" in c.get("/checker").text
+    kosong = c.get("/checker").text
+    assert "data-result-focus class" not in kosong and "Periksa naskah sebelum dicetak" in kosong
     assert c.get("/api/checker/result/" + url.rsplit("/", 1)[1]).headers["HX-Push-Url"] == url
 
 

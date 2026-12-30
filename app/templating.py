@@ -4,6 +4,7 @@ from fastapi.templating import Jinja2Templates
 from app.config import BASE_DIR
 
 WIB = timezone(timedelta(hours=7))
+BULAN = ("Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des")
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "app" / "templates"))
 
@@ -14,7 +15,8 @@ def wib(value, fmt: str = "%d %b %Y %H:%M") -> str:
     if isinstance(value, datetime):
         if value.tzinfo is None:  # SQLite mengembalikan datetime tanpa zona; seluruh data disimpan UTC
             value = value.replace(tzinfo=timezone.utc)
-        return value.astimezone(WIB).strftime(fmt) + " WIB"
+        lokal = value.astimezone(WIB)
+        return lokal.strftime(fmt.replace("%b", BULAN[lokal.month - 1])) + " WIB"
     return str(value)
 
 

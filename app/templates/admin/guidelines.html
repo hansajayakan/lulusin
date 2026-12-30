@@ -1,91 +1,75 @@
 {% extends "admin/_layout.html" %}
 {% block admin_content %}
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-    <aside class="lg:col-span-4">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-            <h2 class="font-bold text-slate-900">Unggah Pedoman Baru</h2>
-            <p class="text-xs text-slate-500 mt-1">Isi PDF langsung dipakai chatbot untuk menjawab. Gunakan PDF yang memiliki lapisan teks (bukan hasil scan). Maksimal {{ max_mb }} MB.</p>
-            <form action="/admin/guidelines/upload" method="post" enctype="multipart/form-data" class="mt-4 space-y-3.5">
-                <div>
-                    <label for="guideline-category" class="block text-xs font-semibold text-slate-700 mb-1">Kategori</label>
-                    <select id="guideline-category" name="category" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
-                        <option value="skripsi">Skripsi</option>
-                        <option value="magang">Magang</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="guideline-title" class="block text-xs font-semibold text-slate-700 mb-1">Judul pedoman</label>
-                    <input id="guideline-title" aria-describedby="guideline-title-hint" type="text" name="title" maxlength="200" placeholder="Pedoman Skripsi TI 2024/2025"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
-                    <p id="guideline-title-hint" class="mt-1 text-[11px] text-slate-500">Tampil sebagai sumber pada jawaban Chatbot. Kosong = nama berkas.</p>
-                </div>
-                <div>
-                    <label for="guideline-version" class="block text-xs font-semibold text-slate-700 mb-1">Versi / tahun (opsional)</label>
-                    <input id="guideline-version" type="text" name="version_label" maxlength="60" placeholder="2024/2025"
-                           class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
-                </div>
-                <div>
-                    <label for="guideline-file" class="block text-xs font-semibold text-slate-700 mb-1">Berkas PDF</label>
-                    <input id="guideline-file" type="file" name="file" accept=".pdf,application/pdf" required class="block w-full text-xs text-slate-600" />
-                </div>
-                <button type="submit" class="w-full py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">Unggah &amp; Aktifkan</button>
-            </form>
-            <p class="mt-4 text-[11px] text-slate-500 leading-relaxed">
-                <strong>Catatan:</strong> pedoman yang diunggah memperbarui pengetahuan <em>Chatbot</em>. Standar format
-                pemeriksa dokumen (margin, font, spasi) diatur di tab <a href="/admin/formats" class="underline">Standar Format</a>, bukan dari PDF ini.
-                Untuk pedoman yang diganti edisi baru: unggah edisi baru, lalu <em>arsipkan</em> edisi lama agar tidak
-                saling bertentangan di jawaban Chatbot.
-            </p>
-        </div>
-    </aside>
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="judul-1">Pedoman</h1>
+        <p class="mt-1 max-w-[65ch]">Chatbot menjawab hanya dari pedoman yang aktif. Bila ada edisi baru, unggah dulu, lalu arsipkan edisi lama agar jawabannya tidak bertentangan.</p>
+    </div>
+    <a href="#unggah-pedoman" class="tombol utama">Unggah pedoman</a>
+</div>
 
-    <section class="lg:col-span-8">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-5 border-b border-slate-100"><h2 class="font-bold text-slate-900">Daftar Pedoman ({{ docs|length }})</h2></div>
-            <div class="overflow-x-auto">
-            <table class="w-full text-xs text-left">
-                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
-                    <tr><th class="px-4 py-3">Pedoman</th><th class="px-4 py-3">Kategori</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Isi</th><th class="px-4 py-3">Aksi</th></tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                {% for d in docs %}
-                <tr class="{{ 'bg-slate-50/60 text-slate-500' if d.status == 'archived' }}">
-                    <td class="px-4 py-3">
-                        <div class="font-semibold text-slate-800">{{ d.title }}</div>
-                        <div class="text-[11px] text-slate-500">
-                            {% if d.origin == 'bawaan' %}Bawaan sistem{% else %}Diunggah {{ d.uploaded_at|wib }}{% if d.uploaded_by %} oleh {{ d.uploaded_by.email }}{% endif %}{% endif %}
-                            {% if d.version_label %} • versi {{ d.version_label }}{% endif %}
-                        </div>
-                    </td>
-                    <td class="px-4 py-3 capitalize">{{ d.category }}</td>
-                    <td class="px-4 py-3">
-                        {% if d.status == 'active' %}<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">Aktif</span>
-                        {% else %}<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold">Arsip</span>{% endif %}
-                    </td>
-                    <td class="px-4 py-3">{{ d.page_count }} hlm • {{ d.chunk_count }} potongan{% if d.file_size %} • {{ d.file_size|filesize }}{% endif %}</td>
-                    <td class="px-4 py-3">
-                        <div class="flex flex-wrap gap-1.5">
-                        {% if d.status == 'active' %}
-                            <form action="/admin/guidelines/{{ d.id }}/archive" method="post"
-                                  onsubmit="return confirm('Arsipkan pedoman ini? Chatbot tidak akan memakainya lagi (dapat diaktifkan kembali).')">
-                                <button class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold">Arsipkan</button></form>
-                        {% else %}
-                            <form action="/admin/guidelines/{{ d.id }}/restore" method="post">
-                                <button class="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-semibold">Aktifkan</button></form>
-                            <form action="/admin/guidelines/{{ d.id }}/delete" method="post"
-                                  onsubmit="return confirm('Hapus PERMANEN pedoman ini beserta potongan teksnya? Tindakan ini tidak dapat dibatalkan.')">
-                                <button class="px-2.5 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-semibold">Hapus</button></form>
-                        {% endif %}
-                        </div>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="5" class="px-4 py-8 text-center text-slate-500">Belum ada pedoman.</td></tr>
-                {% endfor %}
-                </tbody>
-            </table>
+<table class="tabel susun mt-6">
+    <thead><tr><th scope="col">Pedoman</th><th scope="col">Kategori</th><th scope="col">Status</th><th scope="col">Isi</th><th scope="col">Tindakan</th></tr></thead>
+    <tbody>
+    {% for d in docs %}
+    <tr>
+        <td class="berkas">
+            <div class="font-semibold">{{ d.title }}</div>
+            <div class="redup text-sm">{% if d.origin == 'bawaan' %}Bawaan sistem{% else %}Diunggah {{ d.uploaded_at|wib }}{% if d.uploaded_by %} oleh {{ d.uploaded_by.email }}{% endif %}{% endif %}{% if d.version_label %}, versi {{ d.version_label }}{% endif %}</div>
+        </td>
+        <td data-label="Kategori" class="capitalize">{{ d.category }}</td>
+        <td data-label="Status"><span class="pil {{ 'status-lolos' if d.status == 'active' else 'redup' }}">{{ 'Aktif' if d.status == 'active' else 'Arsip' }}</span></td>
+        <td data-label="Isi">{{ d.page_count }} halaman, {{ d.chunk_count }} bagian teks{% if d.file_size %}, {{ d.file_size|filesize }}{% endif %}</td>
+        <td>
+            <div class="flex flex-wrap gap-1.5">
+            {% if d.status == 'active' %}
+                <form action="/admin/guidelines/{{ d.id }}/archive" method="post"
+                      onsubmit="return confirm('Arsipkan pedoman ini? Chatbot tidak akan memakainya lagi (dapat diaktifkan kembali).')">
+                    <button class="kecil" aria-label="Arsipkan {{ d.title }}">Arsipkan</button></form>
+            {% else %}
+                <form action="/admin/guidelines/{{ d.id }}/restore" method="post">
+                    <button class="kecil" aria-label="Aktifkan {{ d.title }}">Aktifkan</button></form>
+                <form action="/admin/guidelines/{{ d.id }}/delete" method="post"
+                      onsubmit="return confirm('Hapus PERMANEN pedoman ini beserta potongan teksnya? Tindakan ini tidak dapat dibatalkan.')">
+                    <button class="kecil merah" aria-label="Hapus {{ d.title }}">Hapus</button></form>
+            {% endif %}
+            </div>
+        </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="redup">Belum ada pedoman. Unggah satu agar chatbot bisa menjawab.</td></tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<section id="unggah-pedoman" class="kertas-isi mt-12 max-w-3xl scroll-mt-3">
+    <h2 class="judul-2">Unggah pedoman</h2>
+    <p class="mt-1.5">Pakai PDF yang teksnya bisa disalin, bukan hasil pindaian, maksimal {{ max_mb }} MB. Setelah diunggah, isinya langsung dipakai chatbot.</p>
+    <form action="/admin/guidelines/upload" method="post" enctype="multipart/form-data" class="mt-6 space-y-5">
+        <div class="dua">
+            <div>
+                <label for="guideline-category" class="label">Kategori</label>
+                <select id="guideline-category" name="category" required class="isian">
+                    <option value="skripsi">Skripsi</option>
+                    <option value="magang">Magang</option>
+                </select>
+            </div>
+            <div>
+                <label for="guideline-version" class="label">Versi atau tahun (opsional)</label>
+                <input id="guideline-version" type="text" name="version_label" maxlength="60" placeholder="2024/2025" class="isian" />
             </div>
         </div>
-    </section>
-</div>
+        <div>
+            <label for="guideline-title" class="label">Judul pedoman</label>
+            <input id="guideline-title" aria-describedby="guideline-title-hint" type="text" name="title" maxlength="200" placeholder="Pedoman Skripsi TI 2024/2025" class="isian" />
+            <p id="guideline-title-hint" class="bantu">Tampil sebagai sumber di jawaban chatbot. Bila dikosongkan, dipakai nama berkasnya.</p>
+        </div>
+        <div>
+            <label for="guideline-file" class="label">Berkas PDF</label>
+            <input id="guideline-file" type="file" name="file" accept=".pdf,application/pdf" required class="berkas-isian" />
+        </div>
+        <button type="submit" class="tombol utama">Unggah dan aktifkan</button>
+    </form>
+    <p class="bantu mt-6">Margin, font, dan spasi untuk pemeriksa dokumen tidak diambil dari PDF ini. Atur di <a href="/admin/formats" class="tautan">Standar format</a>.</p>
+</section>
 {% endblock %}

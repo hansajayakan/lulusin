@@ -3,36 +3,36 @@
 {% block confirm_body %}
 <p class="break-words">Dari <strong>{{ change.old.name if change.old else 'belum ada' }}</strong> menjadi <strong>{{ change.new.name }}</strong>.</p>
 <div>
-    <h2 class="font-semibold text-slate-900">Program studi yang terdampak</h2>
+    <h2 class="judul-2">Program studi yang terdampak</h2>
     {% if change.affected %}
-    <p class="mt-1">Belum punya profil aktif sendiri, jadi pemeriksaan berikutnya memakai standar default yang baru:</p>
+    <p class="mt-1">Belum punya standar aktif sendiri, jadi pemeriksaan berikutnya memakai standar default yang baru:</p>
     <ul class="mt-1 list-disc pl-5">
         {% for prodi, n in change.affected %}<li>{{ prodi }} ({{ n }} akun mahasiswa)</li>{% endfor %}
     </ul>
     {% else %}
-    <p class="mt-1">Tidak ada. Setiap program studi sudah punya profil aktif sendiri.</p>
+    <p class="mt-1">Tidak ada. Setiap program studi sudah punya standar aktif sendiri.</p>
     {% endif %}
 </div>
 <div>
-    <h2 class="font-semibold text-slate-900">Perubahan nilai</h2>
-    <table class="mt-2 w-full text-left text-sm">
-        <thead class="text-xs text-slate-600 border-b border-slate-200">
-            <tr><th scope="col" class="py-2 pr-3">Aturan</th><th scope="col" class="py-2 pr-3">Sekarang</th><th scope="col" class="py-2">Menjadi</th></tr>
+    <h2 class="judul-2">Perubahan nilai</h2>
+    <table class="tabel mt-1">
+        <thead>
+            <tr><th scope="col">Aturan</th><th scope="col">Sekarang</th><th scope="col">Menjadi</th></tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
+        <tbody>
             {% for r in change.rows if r.changed %}
-            <tr><th scope="row" class="py-2 pr-3 font-normal">{{ r.label }}</th><td class="py-2 pr-3 break-words">{{ r.old }}</td><td class="py-2 font-semibold text-slate-900 break-words">{{ r.new }}</td></tr>
+            <tr><th scope="row">{{ r.label }}</th><td class="break-words">{{ r.old }}</td><td class="font-semibold break-words">{{ r.new }}</td></tr>
             {% else %}
-            <tr><td colspan="3" class="py-2">Semua nilai sama. Hanya nama profilnya yang berganti.</td></tr>
+            <tr><td colspan="3">Semua nilai sama. Hanya nama standarnya yang berganti.</td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
 <p>Hasil pemeriksaan yang sudah ada tidak berubah.</p>
-<form action="/admin/formats/{{ change.new.id }}/default" method="post" data-once class="flex flex-wrap gap-2">
+<form action="/admin/formats/{{ change.new.id }}/default" method="post" data-once class="aksi">
     <input type="hidden" name="confirm" value="ya" />
     <input type="hidden" name="state" value="{{ change.state }}" />
-    <button type="submit" class="px-4 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">Ya, ganti standar default</button>
-    <a href="{{ back_url }}" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Batal</a>
+    <button type="submit" class="tombol utama">Ya, ganti standar default</button>
+    <a href="{{ back_url }}" class="tombol">Batal</a>
 </form>
 {% endblock %}

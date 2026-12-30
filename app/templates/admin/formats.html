@@ -1,111 +1,133 @@
 {% extends "admin/_layout.html" %}
+{% from "partials/naskah_lembar.html" import lembar %}
 {% block admin_content %}
 {% set e = editing %}
 {% set first_error = errors.keys()|reject('equalto', 'profile')|first %}
 {# Atribut isian: id untuk label, dan tautan ke pesan galatnya #}
 {% macro attrs(field) -%}
-id="f-{{ field }}" name="{{ field }}"{% if errors[field] %} aria-invalid="true" aria-describedby="err-{{ field }}"{% if field == first_error %} autofocus{% endif %}{% endif %} class="w-full px-3 py-2 rounded-xl border {{ 'border-red-600' if errors[field] else 'border-slate-300' }} text-sm bg-white"
+id="f-{{ field }}" name="{{ field }}"{% if errors[field] %} aria-invalid="true" aria-describedby="err-{{ field }}"{% if field == first_error %} autofocus{% endif %}{% endif %} class="isian"
 {%- endmacro %}
-{% macro error(field) %}{% if errors[field] %}<p id="err-{{ field }}" class="mt-1 text-xs text-red-700">{{ errors[field] }}</p>{% endif %}{% endmacro %}
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-    <aside class="lg:col-span-4">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
-            <h2 class="font-bold text-slate-900">{{ 'Ubah Profil' if e else 'Tambah Profil Jurusan' }}</h2>
-            <p class="text-xs text-slate-500 mt-1">Isi sesuai buku pedoman jurusan. Mahasiswa memilih profil di halaman Document Checker; profil dengan program studi sama dengan akunnya terpilih otomatis.</p>
-            {% if errors %}
-            <div role="alert" class="mt-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm">
-                {{ errors.profile or 'Profil belum disimpan. Perbaiki ' ~ errors|length ~ ' isian yang ditandai. Isian lain tetap seperti yang Anda ketik.' }}
-            </div>
-            {% endif %}
-            <form action="/admin/formats/save" method="post" class="mt-4 space-y-3">
-                {% if e %}<input type="hidden" name="profile_id" value="{{ e.id }}" />{% endif %}
-                <div>
-                    <label for="f-name" class="block text-xs font-semibold text-slate-700 mb-1">Nama profil</label>
-                    <input type="text" required minlength="3" maxlength="120" value="{{ form.name }}" placeholder="Akuntansi - Pedoman Skripsi 2024" {{ attrs('name') }} />
-                    {{ error('name') }}
-                </div>
-                <div>
-                    <label for="f-program_studi" class="block text-xs font-semibold text-slate-700 mb-1">Program studi (otomatis terpilih)</label>
-                    <select {{ attrs('program_studi') }}>
-                        <option value="">- tidak terikat prodi -</option>
-                        {% for o in prodi_options %}<option value="{{ o }}" {{ 'selected' if form.program_studi == o }}>{{ o }}</option>{% endfor %}
-                    </select>
-                    {{ error('program_studi') }}
-                </div>
-                <div>
-                    <label for="f-description" class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / rujukan pedoman</label>
-                    <input type="text" maxlength="1000" value="{{ form.description }}" {{ attrs('description') }} />
-                    {{ error('description') }}
-                </div>
-                <div class="grid grid-cols-2 gap-2">
-                    {% for field, (label, low, high, unit, _) in number_fields.items() %}
-                    <div>
-                        <label for="f-{{ field }}" class="block text-[11px] font-semibold text-slate-700 mb-1">{{ label }}{{ ' (' ~ unit ~ ')' if unit }}</label>
-                        <input type="number" step="0.01" min="{{ low }}" max="{{ high }}" required value="{{ form[field]|replace(',', '.') }}" {{ attrs(field) }} />
-                        {{ error(field) }}
-                    </div>
-                    {% endfor %}
-                </div>
-                <div>
-                    <label for="f-fonts_skripsi" class="block text-xs font-semibold text-slate-700 mb-1">Font diizinkan - Skripsi (pisahkan dengan koma)</label>
-                    <input type="text" required maxlength="200" value="{{ form.fonts_skripsi }}" {{ attrs('fonts_skripsi') }} />
-                    {{ error('fonts_skripsi') }}
-                </div>
-                <div>
-                    <label for="f-fonts_magang" class="block text-xs font-semibold text-slate-700 mb-1">Font diizinkan - Magang (pisahkan dengan koma)</label>
-                    <input type="text" required maxlength="200" value="{{ form.fonts_magang }}" {{ attrs('fonts_magang') }} />
-                    {{ error('fonts_magang') }}
-                </div>
-                <div class="flex gap-2">
-                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-ibikkg-900 hover:bg-ibikkg-700 text-white text-sm font-semibold">{{ 'Simpan Perubahan' if e else 'Tambah Profil' }}</button>
-                    {% if e %}<a href="/admin/formats" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Batal</a>{% endif %}
-                </div>
-            </form>
-        </div>
-    </aside>
-
-    <section class="lg:col-span-8">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-            <div class="p-5 border-b border-slate-100"><h2 class="font-bold text-slate-900">Standar Format per Jurusan ({{ profiles|length }})</h2></div>
-            <div class="overflow-x-auto">
-            <table class="w-full text-xs text-left">
-                <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
-                    <tr><th class="px-4 py-3">Profil</th><th class="px-4 py-3">Standar</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th></tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                {% for p in profiles %}
-                <tr class="{{ 'bg-slate-50/60 text-slate-500' if not p.is_active }}">
-                    <td class="px-4 py-3">
-                        <div class="font-semibold text-slate-800">{{ p.name }}</div>
-                        <div class="text-[11px] text-slate-500">{{ p.program_studi or 'Semua prodi' }} &bull; dipakai {{ usage.get(p.id, 0) }}x</div>
-                    </td>
-                    <td class="px-4 py-3 text-[11px]">
-                        Margin {{ '%g'|format(p.margin_left_cm) }}/{{ '%g'|format(p.margin_right_cm) }}/{{ '%g'|format(p.margin_top_cm) }}/{{ '%g'|format(p.margin_bottom_cm) }} cm<br>
-                        {{ '%g'|format(p.font_size_pt) }} pt &bull; {{ '%g'|format(p.line_spacing) }} spasi
-                    </td>
-                    <td class="px-4 py-3">
-                        {% if p.is_default %}<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-semibold">Default</span>{% endif %}
-                        {% if p.is_active %}<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">Aktif</span>
-                        {% else %}<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold">Nonaktif</span>{% endif %}
-                    </td>
-                    <td class="px-4 py-3">
-                        <div class="flex flex-wrap gap-1.5">
-                            <a href="/admin/formats?edit={{ p.id }}" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Ubah</a>
-                            {% if not p.is_default and p.is_active %}
-                            <form action="/admin/formats/{{ p.id }}/default" method="post"><button class="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-800 font-semibold">Jadikan default…</button></form>
-                            {% endif %}
-                            {% if not p.is_default %}
-                            <form action="/admin/formats/{{ p.id }}/toggle" method="post"><button class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold">{{ 'Nonaktifkan' if p.is_active else 'Aktifkan' }}</button></form>
-                            <form action="/admin/formats/{{ p.id }}/delete" method="post" onsubmit="return confirm('Hapus profil ini? Riwayat pemeriksaan lama tetap tersimpan.')"><button class="px-2.5 py-1 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 font-semibold">Hapus</button></form>
-                            {% endif %}
-                        </div>
-                    </td>
-                </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-            </div>
-        </div>
-    </section>
+{% macro error(field) %}{% if errors[field] %}<p id="err-{{ field }}" class="status-belum mt-1.5 text-[15px]">{{ errors[field] }}</p>{% endif %}{% endmacro %}
+<div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+        <h1 class="judul-1">Standar format</h1>
+        <p class="mt-1 max-w-[65ch]">Aturan yang dipakai saat memeriksa dokumen. Mahasiswa langsung mendapat standar program studinya. Bila belum ada, yang dipakai adalah standar default.</p>
+    </div>
+    {% if not e %}<a href="#form-profil" class="tombol utama">Tambah standar</a>{% endif %}
 </div>
+
+<table class="tabel susun mt-6">
+    <thead><tr><th scope="col">Standar</th><th scope="col">Aturan</th><th scope="col">Status</th><th scope="col">Tindakan</th></tr></thead>
+    <tbody>
+    {% for p in profiles %}
+    <tr>
+        <td class="berkas">
+            <div class="font-semibold">{{ p.name }}</div>
+            <div class="redup text-sm">{{ p.program_studi or 'Semua prodi' }}, dipakai {{ usage.get(p.id, 0) }} kali</div>
+        </td>
+        <td data-label="Aturan"><div>
+            <div>Margin kiri {{ p.margin_left_cm | angka }}, kanan {{ p.margin_right_cm | angka }}, atas {{ p.margin_top_cm | angka }}, bawah {{ p.margin_bottom_cm | angka }} cm</div>
+            <div class="redup text-sm">{{ p.font_size_pt | angka }} pt, {{ p.line_spacing | angka }} spasi</div>
+        </div></td>
+        <td data-label="Status">
+            <div><span class="pil {{ 'status-lolos' if p.is_active else 'redup' }}">{{ 'Aktif' if p.is_active else 'Nonaktif' }}</span>{% if p.is_default %}, <strong class="font-semibold">default</strong>{% endif %}</div>
+        </td>
+        <td>
+            <div class="flex flex-wrap gap-1.5">
+                <a href="/admin/formats?edit={{ p.id }}#form-profil" class="kecil" aria-label="Ubah {{ p.name }}">Ubah</a>
+                {% if not p.is_default and p.is_active %}
+                <form action="/admin/formats/{{ p.id }}/default" method="post"><button class="kecil" aria-label="Jadikan {{ p.name }} default">Jadikan default…</button></form>
+                {% endif %}
+                {% if not p.is_default %}
+                <form action="/admin/formats/{{ p.id }}/toggle" method="post"><button class="kecil" aria-label="{{ 'Nonaktifkan' if p.is_active else 'Aktifkan' }} {{ p.name }}">{{ 'Nonaktifkan' if p.is_active else 'Aktifkan' }}</button></form>
+                <form action="/admin/formats/{{ p.id }}/delete" method="post" onsubmit="return confirm('Hapus standar ini? Riwayat pemeriksaan lama tetap tersimpan.')"><button class="kecil merah" aria-label="Hapus {{ p.name }}">Hapus</button></form>
+                {% endif %}
+            </div>
+        </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+
+<section id="form-profil" class="form-standar mt-12 scroll-mt-3">
+    <div class="min-w-0">
+        <h2 class="judul-2">{{ 'Ubah standar' if e else 'Tambah standar' }}</h2>
+        <p class="mt-1.5">Isi sesuai buku pedoman program studinya.</p>
+        {% if errors %}
+        <div role="alert" class="pesan-galat mt-4">
+            {{ errors.profile or 'Standar belum disimpan. Perbaiki ' ~ errors|length ~ ' isian yang ditandai. Isian lain tetap seperti yang Anda ketik.' }}
+        </div>
+        {% endif %}
+        <form action="/admin/formats/save" method="post" class="mt-6 space-y-5">
+            {% if e %}<input type="hidden" name="profile_id" value="{{ e.id }}" />{% endif %}
+            <div>
+                <label for="f-name" class="label">Nama standar</label>
+                <input type="text" required minlength="3" maxlength="120" value="{{ form.name }}" placeholder="Akuntansi - Pedoman Skripsi 2024" {{ attrs('name') }} />
+                {{ error('name') }}
+            </div>
+            <div>
+                <label for="f-program_studi" class="label">Berlaku untuk program studi</label>
+                <select {{ attrs('program_studi') }}>
+                    <option value="">Tidak terikat program studi</option>
+                    {% for o in prodi_options %}<option value="{{ o }}" {{ 'selected' if form.program_studi == o }}>{{ o }}</option>{% endfor %}
+                </select>
+                {{ error('program_studi') }}
+            </div>
+            <div>
+                <label for="f-description" class="label">Keterangan atau rujukan pedoman</label>
+                <input type="text" maxlength="1000" value="{{ form.description }}" {{ attrs('description') }} />
+                {{ error('description') }}
+            </div>
+            <div class="grid grid-cols-2 items-start gap-x-3.5 gap-y-5">
+                {% for field, (label, low, high, unit, _) in number_fields.items() %}
+                <div>
+                    <label for="f-{{ field }}" class="label">{{ label }}{{ ' (' ~ unit ~ ')' if unit }}</label>
+                    <input type="number" step="0.01" min="{{ low }}" max="{{ high }}" required value="{{ form[field]|replace(',', '.') }}" {{ attrs(field) }} />
+                    {{ error(field) }}
+                </div>
+                {% endfor %}
+            </div>
+            <div>
+                <label for="f-fonts_skripsi" class="label">Font untuk skripsi, pisahkan dengan koma</label>
+                <input type="text" required maxlength="200" value="{{ form.fonts_skripsi }}" {{ attrs('fonts_skripsi') }} />
+                {{ error('fonts_skripsi') }}
+            </div>
+            <div>
+                <label for="f-fonts_magang" class="label">Font untuk laporan magang, pisahkan dengan koma</label>
+                <input type="text" required maxlength="200" value="{{ form.fonts_magang }}" {{ attrs('fonts_magang') }} />
+                {{ error('fonts_magang') }}
+            </div>
+            <div class="aksi">
+                <button type="submit" class="tombol utama">{{ 'Simpan perubahan' if e else 'Tambah standar' }}</button>
+                {% if e %}<a href="/admin/formats" class="tombol">Batal</a>{% endif %}
+            </div>
+        </form>
+    </div>
+    {# Gambar ini mengikuti angka margin yang diketik. Tanpa JavaScript gambarnya disembunyikan. #}
+    <div id="pratinjau" class="pratinjau" hidden>
+        {{ lembar(preview_page, standar=True) }}
+        <p class="bantu">Margin yang Anda isi, dalam cm, sesuai skala A4.</p>
+    </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const pratinjau = document.getElementById('pratinjau');
+const SISI = { left: '--ml', right: '--mr', top: '--mt', bottom: '--mb' };
+function gambarMargin() {
+    Object.entries(SISI).forEach(([sisi, variabel]) => {
+        const isian = document.getElementById(`f-margin_${sisi}_cm`);
+        const cm = parseFloat(isian.value);
+        if (!(cm >= 0 && cm <= 9)) return;
+        pratinjau.querySelector('.ruang').style.setProperty(variabel, cm);
+        const label = pratinjau.querySelector(`.ukur.${sisi}`);
+        label.style.setProperty('--p', cm);
+        label.textContent = String(cm).replace('.', ',');
+    });
+}
+Object.keys(SISI).forEach((sisi) => document.getElementById(`f-margin_${sisi}_cm`).addEventListener('input', gambarMargin));
+gambarMargin();
+pratinjau.hidden = false;
+</script>
 {% endblock %}

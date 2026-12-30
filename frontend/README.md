@@ -9,5 +9,5 @@ npm install
 npm run build:css
 ```
 
-Pustaka JavaScript (htmx, marked, DOMPurify) disimpan lokal di `app/static/vendor/` sehingga aplikasi tidak
+Pustaka JavaScript (htmx, marked, DOMPurify, docx-preview, JSZip) disimpan lokal di `app/static/vendor/` sehingga aplikasi tidak
 bergantung pada CDN eksternal.

@@ -13,11 +13,11 @@
 }
 
 .chat-scroll::-webkit-scrollbar-track {
-    background: #f1f5f9;
+    background: transparent;
 }
 
 .chat-scroll::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+    background: #8fa3c0;
     border-radius: 9999px;
 }
 
@@ -50,7 +50,7 @@
     color: #0b1f3a;
     margin-top: 0.9rem;
     margin-bottom: 0.4rem;
-    font-size: 0.92rem;
+    font-size: 1.05rem;
 }
 
 .md-rendered ul {
@@ -83,7 +83,7 @@
     margin-bottom: 0.85rem;
     padding: 0.65rem 0.85rem;
     border: 1px solid #fde68a;
-    border-radius: 0.75rem;
+    border-radius: 4px;
     background-color: #fffbeb;
     color: #92400e;
 }
@@ -93,48 +93,29 @@
 }
 
 .md-rendered code {
-    background-color: #f1f5f9;
+    background-color: #fff;
     padding: 0.1rem 0.35rem;
     border-radius: 0.25rem;
-    font-size: 0.8rem;
+    font-size: 0.92rem;
 }
 
 .md-rendered table {
     width: 100%;
     border-collapse: collapse;
     margin: 0.75rem 0;
-    font-size: 0.8rem;
+    font-size: 0.92rem;
 }
 
 .md-rendered th,
 .md-rendered td {
-    border: 1px solid #e2e8f0;
+    border: 1px solid #b3c3d9;
     padding: 0.45rem 0.65rem;
     text-align: left;
 }
 
 .md-rendered th {
-    background-color: #f8fafc;
+    background-color: #c7d4e6;
     font-weight: 700;
-}
-
-/* Hasil checker: beri jarak dari navigasi yang menempel di atas (di HP ada baris menu tambahan) */
-.checker-result-area {
-    scroll-margin-top: 7.5rem;
-}
-
-@media (min-width: 768px) {
-    .checker-result-area {
-        scroll-margin-top: 5.5rem;
-    }
-}
-
-/* Daftar paragraf tetap terbaca di HP walau tabelnya digeser ke samping */
-.issue-places {
-    position: sticky;
-    left: 1rem;
-    width: calc(100vw - 4.5rem);
-    max-width: 42rem;
 }
 
 /* Teks contoh di isian: abu-abu bawaan Tailwind terlalu pucat (2,5:1) */

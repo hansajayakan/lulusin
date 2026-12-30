@@ -15,11 +15,11 @@ from app.auth import (
 )
 from app.config import BASE_DIR, settings
 from app.database import Base, SessionLocal, engine, get_db
-from app.models import ChatMessage, ChatSession, DocumentCheck, User
+from app.models import ChatSession, DocumentCheck, User
 from app.migrations import ensure_schema
 from app.routers import admin_router, auth_router, chat_router, checker_router
 from app.services.guideline_service import bootstrap_builtin_guidelines
-from app.services.format_profile_service import bootstrap_default_profile
+from app.services.format_profile_service import bootstrap_default_profile, profile_for_prodi
 from app.services.doc_checker_service import SCORE_RULES, doc_checker_service, score_breakdown
 from app.services.rag_service import rag_service
 from app.templating import templates
@@ -135,13 +135,6 @@ async def dashboard(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    total_chats = (
-        db.query(ChatMessage)
-        .join(ChatSession, ChatMessage.session_id == ChatSession.id)
-        .filter(ChatSession.user_id == user.id, ChatMessage.sender == "user")
-        .count()
-    )
-    total_checks = db.query(DocumentCheck).filter(DocumentCheck.user_id == user.id).count()
     recent_checks = (
         db.query(DocumentCheck)
         .filter(DocumentCheck.user_id == user.id)
@@ -156,9 +149,8 @@ async def dashboard(
         .limit(5)
         .all()
     )
-    avg_score = 0.0
-    if recent_checks:
-        avg_score = round(sum(c.compliance_score for c in recent_checks) / len(recent_checks), 1)
+    last_check = recent_checks[0] if recent_checks else None
+    profile = None if last_check else profile_for_prodi(db, user.program_studi)
 
     return templates.TemplateResponse(
         request=request,
@@ -167,12 +159,13 @@ async def dashboard(
             "user": user,
             "active_nav": "dashboard",
             "app_name": settings.APP_NAME,
-            "total_chats": total_chats,
-            "total_checks": total_checks,
-            "avg_score": avg_score,
             "recent_checks": recent_checks,
             "recent_sessions": recent_sessions,
-            "active_guidelines": len(rag_service.active_sources()),
+            "max_message_chars": chat_router.MAX_MESSAGE_CHARS,
+            "last_check": last_check,
+            "last_report": checker_router.report_from_row(last_check) if last_check else None,
+            "standard_page": checker_router.profile_figure(profile),
+            "p": profile,
         },
     )
 

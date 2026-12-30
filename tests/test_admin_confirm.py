@@ -147,5 +147,5 @@ def test_profil_nonaktif_tidak_bisa_dijadikan_default(admin, profil):
     with db() as s:
         s.get(FormatProfile, baru).is_active = False
         s.commit()
-    assert "Aktifkan profil ini" in flash(kirim(admin, f"/admin/formats/{baru}/default"), "err")
+    assert "Aktifkan standar ini" in flash(kirim(admin, f"/admin/formats/{baru}/default"), "err")
     assert default_id() == lama

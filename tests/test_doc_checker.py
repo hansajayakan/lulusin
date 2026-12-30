@@ -1,5 +1,8 @@
+import io
+
 import pytest
 from conftest import make_docx
+from docx import Document
 from app.services.doc_checker_service import doc_checker_service as svc
 
 
@@ -93,7 +96,7 @@ def test_nama_produk_tidak_wajib_italic(nama):
 
 def test_kata_umum_di_luar_nama_produk_tetap_ditandai():
     assert istilah_asing("Penulis memakai Visual Studio Code untuk menulis code program.") == ["code"]
-    assert istilah_asing("Hasil power query disimpan.") == ["query"]  # huruf kecil: bukan nama
+    assert istilah_asing("Hasil power query disimpan.") == ["power query"]  # huruf kecil: bukan nama
     assert istilah_asing("Penulis memakai Power Query database kampus.") == ["database"]
 
 
@@ -102,6 +105,15 @@ def test_kata_umum_di_luar_nama_produk_tetap_ditandai():
     ("Pengujian memakai metode white box pada aplikasi.", "white box"),
     ("Data dibersihkan pada tahap preprocessing lebih dulu.", "preprocessing"),
     ("Aplikasi ini dipakai oleh customer setiap hari.", "customer"),
+    ("Aplikasi menilai Body Condition Score pada anjing.", "Body Condition Score"),
+    ("Hasilnya ditampilkan pada Dashboard milik kampus.", "Dashboard"),
+    ("Tahap berikutnya adalah Pooling pada citra.", "Pooling"),
+    ("Penulis membuat Tableau dashboard untuk kampus.", "dashboard"),
+    ("Nilai condition dicatat setiap minggu oleh pemilik.", "condition"),
+    ("Tahap ini memakai object detection pada gambar.", "object detection"),
+    ("Gejala awal berupa fungal infection pada kulit.", "fungal infection"),
+    ("Judulnya Early Diagnosis of Canine Skin pada anjing.", "Early Diagnosis of Canine Skin"),
+    ("Sistem memakai pendekatan image-based untuk menilai.", "image-based"),
 ])
 def test_istilah_asing_yang_dulu_terlewat(teks, istilah):
     assert istilah_asing(teks) == [istilah]
@@ -117,3 +129,78 @@ def test_daftar_istilah_asing_tidak_memuat_kata_kbbi_baru():
     svc.load_dictionaries()
     ditandai = {w for w in svc.foreign_terms if svc._is_foreign_candidate(w)}
     assert ditandai & svc.kbbi_lemmas <= FOREIGN_DESPITE_KBBI
+
+
+@pytest.mark.parametrize("teks", [
+    "Penelitian Brown (2020) dan Street et al. (2021) membahas hal serupa.",
+    "Terima kasih kepada Grace Wijaya dan Mark atas bantuannya.",
+    "Data diambil dari Stanford University dan University of Oxford di New York.",
+    "Kesalahan dihitung dengan rumus =AVERAGE() pada kolom J dan AVERAGE(K15:K20) pada kolom K.",
+    "Metode yang dipakai adalah BI dan Tableau untuk mengolah data.",
+    "Analisis Pengambilan Keputusan Penjualan Ozone Grafika Menggunakan Microsoft Power BI.",
+    "Berkas dataset.csv dan index.html dibuka lewat https://example.com/dashboard setiap hari.",
+    "Pesanan masuk lewat Grab dan rapat dilakukan di Zoom setiap pekan.",
+    "Penulis menyelesaikan perancangan basis data, antarmuka, serta pengujian sistem dengan baik.",
+])
+def test_nama_dan_kalimat_indonesia_tidak_ditandai_kosakata_inggris(teks):
+    assert istilah_asing(teks) == []
+
+
+def test_kosakata_inggris_tidak_memuat_kata_kbbi():
+    svc.load_dictionaries()
+    assert len(svc.english_words) > 50_000
+    assert not svc.english_words & svc.kbbi_lemmas
+    assert not svc.english_words & set(svc.nonstandard_map)
+
+
+def test_miring_lewat_gaya_huruf_word_dikenali():
+    """Gaya "Emphasis" membuat teks miring tanpa penanda langsung di huruf."""
+    d = Document()
+    d.add_paragraph("BAB I PENDAHULUAN")
+    p = d.add_paragraph("Penelitian ini memakai ")
+    p.add_run("machine learning", style="Emphasis")
+    p.add_run(" dan deployment pada server kampus.")
+    buf = io.BytesIO()
+    d.save(buf)
+    temuan = [i["found_value"] for i in svc.analyze_docx(buf.getvalue(), "a.docx")["issues"] if i["category"] == "Istilah Asing"]
+    assert [t.split("'")[1] for t in temuan] == ["deployment"]
+
+
+def istilah_dokumen(*paragraf):
+    temuan, _ = flagged(["BAB I PENDAHULUAN", *paragraf])
+    return [t.split("'")[1] for t in temuan]
+
+
+@pytest.mark.parametrize("kalimat", [
+    "Penelitian dilakukan di Toko Happy Garden yang menjual tanaman hias.",
+    "Data penjualan diperoleh dari PT Global Shipping Solutions selama satu tahun.",
+    "Penulis mewawancarai Bapak Rich Carpenter selaku pemilik usaha tersebut.",
+    "Pesanan dikirim oleh Golden Harvest Tbk ke seluruh wilayah kota.",
+    "Mahasiswa memakai aplikasi Happy Harvest untuk mencatat hasil panen.",
+])
+def test_nama_dikenali_dari_kata_di_depannya(kalimat):
+    assert istilah_dokumen(kalimat) == []
+
+
+def test_nama_yang_sudah_dikenali_berlaku_di_seluruh_dokumen():
+    assert istilah_dokumen(
+        "Pada awalnya Happy Garden hanya mencatat penjualan di buku tulis.",
+        "Penelitian ini dilakukan di Toko Happy Garden Menggunakan Dashboard penjualan.",
+    ) == ["Dashboard"]
+
+
+def test_kata_yang_juga_ditulis_huruf_kecil_adalah_istilah():
+    assert istilah_dokumen("Tahap berikutnya adalah Shuffle pada data latih.") == []
+    assert istilah_dokumen(
+        "Tahap berikutnya adalah Shuffle pada data latih.",
+        "Proses shuffle mengacak urutan data sebelum dipakai.",
+    ) == ["Shuffle", "shuffle"]
+
+
+@pytest.mark.parametrize("kalimat,istilah", [
+    ("Penulis membuat Aplikasi Mobile Learning untuk siswa kelas satu.", "Mobile Learning"),
+    ("Toko Online milik kampus melayani mahasiswa setiap hari.", "Online"),
+    ("Penulis merancang aplikasi Image Recognition untuk kampus.", "Image Recognition"),
+])
+def test_istilah_setelah_kata_penunjuk_tetap_ditandai(kalimat, istilah):
+    assert istilah_dokumen(kalimat) == [istilah]
