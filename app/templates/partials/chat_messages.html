@@ -8,16 +8,7 @@
 <div class="flex justify-start">
     <div
         class="max-w-[88%] rounded-2xl rounded-tl-sm bg-white border border-slate-200 px-4 py-3.5 text-sm text-slate-800 shadow-sm">
-        <div class="flex items-center justify-between gap-3 mb-1.5">
-            <span class="text-[11px] font-bold text-ibikkg-700 uppercase tracking-wide">Asisten RAG IBI KKG</span>
-            {% if msg.top_similarity is not none and msg.citations %}
-            <span
-                class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold">
-                Cosine Similarity: {{ "%.2f"|format(msg.top_similarity * 100) }}%
-                {% if msg.response_time_ms %} • {{ msg.response_time_ms }} ms{% endif %}
-            </span>
-            {% endif %}
-        </div>
+        <div class="mb-1.5 text-xs font-bold text-ibikkg-700">Asisten Lulusin</div>
 
         <div class="md-raw hidden">{{ msg.content }}</div>
         <div class="md-rendered text-slate-700 text-sm"></div>

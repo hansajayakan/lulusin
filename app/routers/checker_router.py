@@ -234,9 +234,10 @@ async def analyze_document(
             doc_checker_service.analyze_docx, raw_bytes, filename, doc_type, standard
         )
     except Exception as exc:
+        print(f"[Checker] Dokumen gagal dibaca: {type(exc).__name__}: {str(exc)[:200]}")
         return _error_box(
-            "<strong>Gagal membedah XML dokumen:</strong> Pastikan file .docx tidak rusak atau "
-            f"terproteksi password. ({html.escape(type(exc).__name__)}: {html.escape(str(exc)[:200])})"
+            "<strong>Dokumen tidak bisa dibaca.</strong> Buka berkasnya di Word, pastikan tidak rusak dan tidak "
+            "dikunci kata sandi, simpan ulang sebagai .docx, lalu unggah lagi."
         )
 
     # Simpan riwayat hasil pengecekan ke PostgreSQL

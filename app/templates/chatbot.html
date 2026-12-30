@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Chatbot RAG SOP — {{ app_name }}{% endblock %}
+{% block title %}Chatbot SOP — {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -20,7 +20,7 @@
                 {% include "partials/chat_sessions.html" %}
             </div>
             <div class="p-3 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500">
-                Mode RAG: <span class="font-semibold text-slate-700 uppercase">{{ llm_provider }}</span>
+                Dari mana jawabannya? <a href="/cara-kerja#chatbot" class="font-semibold text-ibikkg-700 underline">Cara kerja</a>
             </div>
         </aside>
 
@@ -30,7 +30,7 @@
             <div
                 class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/60">
                 <div>
-                    <h1 class="font-bold text-slate-800 text-sm sm:text-base">Chatbot RAG Pedoman Magang &amp; Skripsi
+                    <h1 class="font-bold text-slate-800 text-sm sm:text-base">Chatbot Pedoman Magang &amp; Skripsi
                     </h1>
                     <p class="text-xs text-slate-600">
                         {% if sources %}Dijawab dari: {{ sources|map(attribute='title')|join(', ') }}{% else %}Belum ada pedoman aktif, jadi pertanyaan belum bisa dijawab.{% endif %}
@@ -59,8 +59,7 @@
                     </div>
                     <h3 class="font-bold text-slate-800">Tanyakan SOP Magang atau Skripsi IBI KKG</h3>
                     <p class="text-xs text-slate-500 mt-1">
-                        Jawaban diambil secara semantik menggunakan Cosine Similarity dari buku pedoman resmi kampus
-                        untuk meminimalkan halusinasi.
+                        Jawaban diambil dari buku pedoman kampus. Sumbernya bisa Anda buka di bawah setiap jawaban.
                     </p>
                     <div class="mt-5 flex flex-wrap justify-center gap-2">
                         <button type="button"

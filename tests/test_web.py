@@ -64,7 +64,7 @@ def test_login_demo_dan_halaman(client):
 def test_chat_dan_checker_end_to_end(client):
     r = client.post("/api/chat/send", data={"message": "Apa syarat pendaftaran sidang skripsi?", "topic_scope": "skripsi"},
                     headers={"HX-Request": "true"})
-    assert r.status_code == 200 and "Asisten RAG" in r.text and 'id="chat-session-list"' in r.text
+    assert r.status_code == 200 and "Asisten Lulusin" in r.text and 'id="chat-session-list"' in r.text
     r = client.post("/api/chat/send", data={"message": "halo", "topic_scope": "x" * 100},
                     headers={"HX-Request": "true"})
     assert r.status_code == 200

@@ -32,17 +32,12 @@
     <details id="belum-diperiksa" class="rounded-xl border border-slate-200 px-4 py-2" {{ 'open' if not report.rows }}>
         <summary class="cursor-pointer py-1 font-semibold text-slate-700">Yang tidak diperiksa sistem</summary>
         <ul class="mb-2 mt-1 list-disc space-y-1 pl-5">
-            <li>Nomor halaman, header, footer, dan catatan kaki</li>
-            <li>Daftar isi, daftar tabel, daftar gambar, daftar pustaka, dan abstrak bahasa Inggris</li>
-            <li>Font di dalam tabel dan tulisan di dalam gambar</li>
-            <li>Spasi baris pada judul, kutipan, tabel, dan paragraf pendek</li>
-            <li>Perataan teks, indentasi, serta letak judul tabel dan gambar</li>
-            <li>Urutan bab, sitasi, dan isi naskah</li>
+            {% include "partials/belum_diperiksa.html" %}
         </ul>
     </details>
     <details class="rounded-xl border border-slate-200 px-4 py-2">
         <summary class="cursor-pointer py-1 font-semibold text-slate-700">Skor Kepatuhan {{ report.compliance_score | angka }}% dan cara menghitungnya</summary>
-        <p class="mt-1">Skor membantu Anda melihat kemajuan revisi. Skor tinggi tidak berarti siap cetak.</p>
+        <p class="mt-1">Skor membantu Anda melihat kemajuan revisi. Skor tinggi tidak berarti siap cetak. <a href="/cara-kerja#skor" class="font-semibold text-ibikkg-700 underline">Cara kerja</a></p>
         <table class="mb-2 mt-2 w-full max-w-md text-left">
             <thead class="text-slate-500">
                 <tr><th class="py-1 pr-3 font-semibold">Bagian</th><th class="py-1 pr-3 font-semibold">Potongan</th><th class="py-1 text-right font-semibold">Poin</th></tr>

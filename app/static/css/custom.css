@@ -136,3 +136,10 @@
     width: calc(100vw - 4.5rem);
     max-width: 42rem;
 }
+
+/* Teks contoh di isian: abu-abu bawaan Tailwind terlalu pucat (2,5:1) */
+input::placeholder,
+textarea::placeholder {
+    color: #64748b;
+    opacity: 1;
+}

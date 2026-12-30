@@ -9,7 +9,7 @@
             <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
                 <h1 class="font-bold text-slate-900 text-lg">Document Quality Checker</h1>
                 <p class="text-xs text-slate-500 mt-1">
-                    Pindai draf Laporan Magang atau Naskah Skripsi (<code>.docx</code>) sebelum dicetak menggunakan parsing XML (<code>python-docx</code>) &amp; Rule-Based NLP.
+                    Pindai draf Laporan Magang atau Naskah Skripsi (<code>.docx</code>) sebelum dicetak: kertas, margin, font, spasi, ejaan, dan istilah asing. <a href="/cara-kerja#checker" class="font-semibold text-ibikkg-700 underline">Cara kerja</a>
                 </p>
 
                 <form hx-post="/api/checker/analyze"
@@ -89,7 +89,7 @@
                 </div>
                 <h2 class="font-bold text-slate-800 text-base">Belum Ada Hasil Pemindaian</h2>
                 <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                    Pilih jenis dokumen (Skripsi atau Laporan Magang) lalu unggah berkas <code>.docx</code> di panel kiri untuk menampilkan hasil analisis XML dan Tabel Catatan Revisi Otomatis.
+                    Pilih jenis dokumen (Skripsi atau Laporan Magang) lalu unggah berkas <code>.docx</code> untuk melihat hasil pemeriksaan dan daftar yang perlu diperbaiki.
                 </p>
             </div>
             {% endif %}

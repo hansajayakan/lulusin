@@ -79,11 +79,11 @@
             </div>
         </div>
 
-        <!-- Ringkasan Dimensi Fisik Section (Hasil Konversi XML Twips -> cm) -->
+        <!-- Ukuran kertas dan margin tiap section -->
         {% if report.sections %}
         <div class="mt-5">
             <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2">
-                Inspeksi Dimensi Fisik Halaman (Konversi XML Twips/EMU &rarr; cm, {% if report.standard %}Toleransi &plusmn;{{ report.standard.tolerance_cm | angka }} cm{% else %}standar saat itu tidak tersimpan{% endif %})
+                Ukuran Kertas dan Margin ({% if report.standard %}Toleransi &plusmn;{{ report.standard.tolerance_cm | angka }} cm{% else %}standar saat itu tidak tersimpan{% endif %})
             </h3>
             <div class="overflow-x-auto">
                 <table class="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
